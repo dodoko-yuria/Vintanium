@@ -1,80 +1,197 @@
-name: Build and Release
+name: Vintanium prerelease
 
 on:
   workflow_dispatch:
-    inputs:
-      beta:
-        type: boolean
-        description: Is beta?
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vintanium-prerelease
+  cancel-in-progress: false
 
 jobs:
-  build:
+  validate:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      version_code: ${{ steps.version.outputs.version_code }}
     steps:
-      
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+          persist-credentials: false
+      - name: Validate version and unused tag
+        id: version
+        run: |
+          python3 tool/vintanium_release.py version "$GITHUB_OUTPUT"
+          tag="$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT")"
+          git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" > "$RUNNER_TEMP/tag-refs"
+          python3 tool/vintanium_release.py tag "$tag" "$RUNNER_TEMP/tag-refs"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
-          channel: stable
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        with:
-          distribution: 'temurin' # See 'Supported distributions' for available options
+          distribution: temurin
           java-version: '21'
-
-      - name: Flutter Doctor
-        id: flutter_doctor
-        run: |
-          flutter doctor -v
-
-      - name: Check submodule
-        run: |
-          git submodule update --init --recursive
-
-      - name: Extract Version
-        id: extract_version      
-        run: |
-          VERSION=$(grep -oP "^version: [^\+]+" pubspec.yaml | tail -c +10)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          if [ ${{ inputs.beta }} == true ]; then BETA=true; else BETA=false; fi
-          echo "beta=$BETA" >> $GITHUB_OUTPUT
-          TAG="v$VERSION"
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-
-      - name: Build APKs
-        run: |
-          flutter pub get
-          # TODO: Remove once Flutter's libdartjni.so no longer embeds a non-reproducible build ID
-          sed -i -e 's/-Wl,/-Wl,--build-id=none,/' ${PUB_CACHE:-$HOME/.pub-cache}/hosted/*/jni-*/src/CMakeLists.txt
-          # No key.properties exists in CI, so build.gradle.kts already sets
-          # signingConfig = null and produces unsigned APKs (signing happens
-          # separately in the sign.sh script).
-          flutter build apk --flavor normal && flutter build apk --split-per-abi --flavor normal
-          for file in build/app/outputs/flutter-apk/app-*normal*.apk*; do mv "$file" "${file//-normal/}"; done
-          flutter build apk --flavor fdroid -t lib/main_fdroid.dart && flutter build apk --split-per-abi --flavor fdroid -t lib/main_fdroid.dart
-          rm -f ./build/app/outputs/flutter-apk/*.sha1
-          cp ./sign.sh ./build/app/outputs/flutter-apk/
-          ls -l ./build/app/outputs/flutter-apk/
-
-      - name: Save Unsigned APKs as Action Artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
-          path: build/app/outputs/flutter-apk/*
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Check changed lines
+        run: git diff --check 8d070777d2faf9b6d7a188113055194642fd3184 HEAD
+      - name: Test release validation
+        run: python3 -m unittest discover -s tool -p 'test_vintanium_release.py'
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-pub
+      - name: Test
+        run: flutter test --no-pub
 
-      - name: Create Tag
-        uses: mathieudutour/github-tag-action@fcfbdceb3093f6d85a3b194740f8c6cec632f4e2 # v6.1
+  publish:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      TAG: ${{ needs.validate.outputs.tag }}
+      VERSION_CODE: ${{ needs.validate.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          github_token: ${{ secrets.GH_ACCESS_TOKEN }}
-          custom_tag: "${{ steps.extract_version.outputs.tag }}"
-          tag_prefix: ""
-      
-      - name: Create Draft Release
-        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate expected certificate fingerprint
+        env:
+          SIGNING_CERT_SHA256: ${{ vars.SIGNING_CERT_SHA256 }}
+        run: python3 tool/vintanium_release.py fingerprint
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
-          token: ${{ secrets.GH_ACCESS_TOKEN }}
-          tag: "${{ steps.extract_version.outputs.tag }}"
-          prerelease: "${{ steps.extract_version.outputs.beta }}"
-          draft: "true"
-          generateReleaseNotes: true
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Install Android SDK components
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --licenses < <(yes) > /dev/null
+          if ! "$sdkmanager" "platforms;android-37.0"; then
+            "$sdkmanager" "platforms;android-37"
+          fi
+          "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Build signed release and run R8
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          python3 tool/vintanium_release.py secrets
+          printf '\norg.gradle.daemon=false\norg.gradle.configuration-cache=false\norg.gradle.caching=false\n' >> android/gradle.properties
+          umask 077
+          signing_dir="$(mktemp -d "$RUNNER_TEMP/vintanium-signing.XXXXXX")"
+          trap 'rm -rf "$signing_dir"' EXIT
+          export VINTANIUM_KEYSTORE_PATH="$signing_dir/keystore"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$VINTANIUM_KEYSTORE_PATH"
+          chmod 600 "$VINTANIUM_KEYSTORE_PATH"
+          test -s "$VINTANIUM_KEYSTORE_PATH"
+          unset KEYSTORE_BASE64
+          flutter build apk --release --flavor normal --no-pub
+          (cd android && ./gradlew :app:minifyNormalReleaseWithR8 --console=plain)
+          test -s build/app/outputs/mapping/normalRelease/mapping.txt
+      - name: Clean temporary signing files
+        if: always()
+        run: |
+          find "$RUNNER_TEMP" -maxdepth 1 -type d -name 'vintanium-signing.*' -exec rm -rf {} +
+      - name: Verify signed APK and prepare release files
+        env:
+          SIGNING_CERT_SHA256: ${{ vars.SIGNING_CERT_SHA256 }}
+        run: |
+          apk=build/app/outputs/flutter-apk/app-normal-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apksigner.txt"
+          cert="$(python3 tool/vintanium_release.py certificate "$RUNNER_TEMP/apksigner.txt")"
+          test "$("$analyzer" manifest application-id "$apk")" = io.github.dodoko_yuria.vintanium
+          test "$("$analyzer" manifest version-name "$apk")" = "$VERSION"
+          test "$("$analyzer" manifest version-code "$apk")" = "$VERSION_CODE"
+          test "$("$analyzer" manifest debuggable "$apk")" = false
+          "$analyzer" manifest print "$apk" > "$RUNNER_TEMP/manifest.xml"
+          python3 tool/vintanium_release.py manifest "$RUNNER_TEMP/manifest.xml"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-files"
+          grep -Fxq 'lib/arm64-v8a/libapp.so' "$RUNNER_TEMP/apk-files"
+          grep -Fxq 'lib/arm64-v8a/libflutter.so' "$RUNNER_TEMP/apk-files"
+          mkdir -p release
+          filename="Vintanium-$VERSION-universal.apk"
+          cp "$apk" "release/$filename"
+          (cd release && sha256sum "$filename" > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          echo "Version: $VERSION; versionCode: $VERSION_CODE"
+          echo "Package: io.github.dodoko_yuria.vintanium"
+          echo "Certificate SHA-256: $cert"
+          stat -c 'APK size: %s bytes' "release/$filename"
+      - name: Publish and verify prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_CERT_SHA256: ${{ vars.SIGNING_CERT_SHA256 }}
+        run: |
+          filename="Vintanium-$VERSION-universal.apk"
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          test "$head" = "$GITHUB_SHA"
+          git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > "$RUNNER_TEMP/tag-refs"
+          python3 tool/vintanium_release.py tag "$TAG" "$RUNNER_TEMP/tag-refs"
+
+          previous="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r '
+            (add // []) | map(select(.draft == false) | . as $release |
+              [.assets[]? | select(.name | startswith("Vintanium-") and endswith("-universal.apk"))] as $apks |
+              select(($apks | length) > 0) |
+              {tag: $release.tag_name, asset: $apks[0].name, date: $release.published_at})
+            | sort_by(.date) | reverse | .[0] | select(. != null) | [.tag, .asset] | @tsv')"
+          if [ -n "$previous" ]; then
+            IFS=$'\t' read -r previous_tag previous_asset <<< "$previous"
+            mkdir "$RUNNER_TEMP/previous"
+            gh release download "$previous_tag" --repo "$GITHUB_REPOSITORY" --pattern "$previous_asset" --dir "$RUNNER_TEMP/previous"
+            old="$RUNNER_TEMP/previous/$previous_asset"
+            analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+            test "$("$analyzer" manifest application-id "$old")" = io.github.dodoko_yuria.vintanium
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$old" > "$RUNNER_TEMP/previous-certs"
+            python3 tool/vintanium_release.py certificate "$RUNNER_TEMP/previous-certs" > /dev/null
+            old_code="$("$analyzer" manifest version-code "$old")"
+            [[ "$old_code" =~ ^[0-9]+$ && "$VERSION_CODE" =~ ^[0-9]+$ ]]
+            (( VERSION_CODE > old_code ))
+            echo "versionCode increased from $old_code to $VERSION_CODE"
+          fi
+
+          cat > "$RUNNER_TEMP/release-notes.md" <<NOTES
+          Vintanium $VERSION — предварительный выпуск.
+
+          - Классическая навигация VG-001 на телефонах.
+          - Собственная запись обновлений Vintanium с поддержкой пре-релизов.
+          - Подписанная release-сборка с R8.
+
+          VG-001 debug и новый пакет устанавливаются отдельно. Перед удалением
+          старой версии экспортируйте список приложений и импортируйте его в Vintanium.
+          NOTES
+          gh release create "$TAG" "release/$filename" release/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "Vintanium $VERSION" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
+
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
+            jq -e --arg apk "$filename" '.prerelease == true and .draft == false and
+              (([.assets[].name] | sort) == ([$apk, "SHA256SUMS.txt"] | sort))' > /dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq '.sha')" = "$GITHUB_SHA"
+          mkdir "$RUNNER_TEMP/published"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$filename" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/published"
+          (cd "$RUNNER_TEMP/published" && sha256sum -c SHA256SUMS.txt)
+          cmp "release/$filename" "$RUNNER_TEMP/published/$filename"
+          cmp release/SHA256SUMS.txt "$RUNNER_TEMP/published/SHA256SUMS.txt"

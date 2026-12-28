@@ -28,8 +28,8 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
 /**
- * The native surface is intentionally tiny: the capabilities below 
- * have no Flutter-plugin equivalent. Everything else (intent dispatch, 
+ * The native surface is intentionally tiny: the capabilities below
+ * have no Flutter-plugin equivalent. Everything else (intent dispatch,
  * foreground tracking, install verification, batching) lives in Dart.
  */
 class MainActivity : FlutterActivity() {
@@ -47,7 +47,7 @@ class MainActivity : FlutterActivity() {
         const val DOCUMENT_TREE_REQUEST_CODE = 5209
 
         /** Sub-folder of Downloads used for exports on picker-less devices. */
-        const val EXPORT_FOLDER = "Obtainium"
+        const val EXPORT_FOLDER = "Vintanium"
 
         /** Hard ceiling for a tracked external install (5 minutes). */
         const val INSTALL_TIMEOUT_MS = 300_000L
@@ -175,6 +175,15 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "io.github.dodoko_yuria.vintanium/application",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getPackageName" -> result.success(packageName)
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             EXTERNAL_INSTALL_CHANNEL,
@@ -446,7 +455,7 @@ class MainActivity : FlutterActivity() {
      */
     private fun listInstallTargets(): List<Map<String, String>> {
         val targets = ArrayList<Map<String, String>>()
-        val probe = Uri.parse("content://dev.imranr.obtainium.probe/sample.apk")
+        val probe = Uri.parse("content://$packageName.probe/sample.apk")
         val actions = listOf(Intent.ACTION_VIEW, Intent.ACTION_INSTALL_PACKAGE)
         for (action in actions) {
             @Suppress("DEPRECATION")

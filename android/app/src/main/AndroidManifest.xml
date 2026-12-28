@@ -15,7 +15,7 @@
             android:name="io.flutter.embedding.android.EnableHcpp"
             android:value="false" />
         <activity
-            android:name=".MainActivity"
+            android:name="dev.imranr.obtainium.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -92,7 +92,7 @@
             android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
             android:exported="false" />
         <meta-data
-            android:name="dev.imranr.obtainium.service.NOTIFICATION_ICON"
+            android:name="${applicationId}.service.NOTIFICATION_ICON"
             android:resource="@drawable/ic_notification" />
     </application>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>

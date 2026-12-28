@@ -2,7 +2,7 @@ name: obtainium
 description: Get Android app updates straight from the source.
 publish_to: 'none'
 
-version: 1.7.6+2364
+version: 1.7.6-0.1.0+2365
 
 environment:
   sdk: ^3.12.0

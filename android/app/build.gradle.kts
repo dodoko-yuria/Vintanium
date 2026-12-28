@@ -25,6 +25,7 @@ var flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystorePropertiesExists = keystorePropertiesFile.exists()
+val ciStorePath = System.getenv("VINTANIUM_KEYSTORE_PATH")
 if (keystorePropertiesExists) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
@@ -54,7 +55,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.imranr.obtainium"
+        applicationId = "io.github.dodoko_yuria.vintanium"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26
@@ -78,17 +79,30 @@ android {
 
     signingConfigs {
         create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
-            storeFile = keystoreProperties["storeFile"]?.let { file(it) }
-            storePassword = keystoreProperties["storePassword"] as String?
+            if (ciStorePath != null) {
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+                storeFile = file(ciStorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+            } else {
+                keyAlias = keystoreProperties["keyAlias"] as String?
+                keyPassword = keystoreProperties["keyPassword"] as String?
+                storeFile = keystoreProperties["storeFile"]?.let { file(it) }
+                storePassword = keystoreProperties["storePassword"] as String?
+            }
         }
     }
 
     buildTypes {
         getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             val releaseSigningConfig = signingConfigs.getByName("release")
-            signingConfig = if (keystorePropertiesExists && releaseSigningConfig.storeFile != null) {
+            signingConfig = if ((ciStorePath != null || keystorePropertiesExists) && releaseSigningConfig.storeFile != null) {
                 releaseSigningConfig
             } else {
                 if (gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }) {

@@ -218,6 +218,8 @@ bool doStringsMatchUnderRegEx(String pattern, String value1, String value2) {
 /// [version2], a positive value if it is newer, 0 if they are numerically
 /// equal, and null if they cannot be compared in a valid way.
 int? compareVersionsNumerically(String version1, String version2) {
+  final paired = comparePairedVersions(version1, version2);
+  if (paired != null) return paired;
   final commonFormats = findStandardFormatsForVersion(
     version1,
     strict: false,
@@ -417,7 +419,9 @@ bool canSkipLatestVersion(App app, SettingsProvider settingsProvider) =>
 bool isAppUpdateable(App app, SettingsProvider settingsProvider) {
   final installed = app.installedVersion;
   final latest = app.latestVersion;
-  if (installed == null || installed == latest) {
+  if (installed == null ||
+      installed == latest ||
+      comparePairedVersions(installed, latest) == 0) {
     return false;
   }
   if (app.skippedVersion != null && app.skippedVersion == latest) {

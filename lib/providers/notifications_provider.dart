@@ -11,7 +11,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:obtainium/main.dart';
 import 'package:obtainium/utils/format_utils.dart' show formatDownloadSize;
 import 'package:obtainium/utils/nav_helper.dart';
-import 'package:obtainium/providers/settings_provider.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 import 'package:obtainium/providers/source_provider.dart';
 
 /// Prefix for the download-notification Cancel action id; the app ID is appended
@@ -477,7 +477,7 @@ class NotificationsProvider {
           importance: importance,
           priority:
               importanceToPriority[importance] ?? Priority.defaultPriority,
-          groupKey: '$obtainiumId.$channelCode',
+          groupKey: '$vintaniumPackageId.$channelCode',
           progress: progPercent ?? 0,
           maxProgress: 100,
           showProgress: progPercent != null,

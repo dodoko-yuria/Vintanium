@@ -26,6 +26,7 @@ import 'package:obtainium/providers/notifications_provider.dart';
 import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/providers/source_provider.dart';
 import 'package:obtainium/utils/signing_cert_utils.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -1234,11 +1235,7 @@ extension AppsProviderInstall on AppsProvider {
     }
   }
 
-  bool _isObtainiumId(String id) =>
-      id == obtainiumId ||
-      id == obtainiumTempId ||
-      id == '$obtainiumId.fdroid' ||
-      id == '$obtainiumId.debug';
+  bool _isVintaniumId(String id) => isVintaniumPackage(id);
 
   /// Downloads APKs for [appIds] and installs them, silently when possible.
   /// Without a BuildContext, apps requiring user interaction are skipped
@@ -1271,14 +1268,10 @@ extension AppsProviderInstall on AppsProvider {
 
     final List<String> installedIds = [];
 
-    // Move Obtainium to the end of the line (let all other apps update first)
-    appsToInstall = moveStrToEnd(
-      appsToInstall,
-      obtainiumId,
-      strB: obtainiumTempId,
-    );
-    appsToInstall = moveStrToEnd(appsToInstall, '$obtainiumId.fdroid');
-    appsToInstall = moveStrToEnd(appsToInstall, '$obtainiumId.debug');
+    // Install Vintanium last so other updates finish first.
+    for (final id in appsToInstall.where(isVintaniumPackage).toList()) {
+      appsToInstall = moveStrToEnd(appsToInstall, id);
+    }
 
     final List<_InstallResult> obtainiumResults = [];
     Future<void> installChain = Future.value();
@@ -1293,7 +1286,7 @@ extension AppsProviderInstall on AppsProvider {
         errors,
       );
       if (!errors.appIdNames.containsKey(res.id)) {
-        if (_isObtainiumId(res.id)) {
+        if (_isVintaniumId(res.id)) {
           obtainiumResults.add(res);
         } else {
           installChain = installChain.then(

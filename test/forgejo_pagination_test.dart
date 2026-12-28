@@ -10,6 +10,7 @@ import 'package:obtainium/app_sources/github.dart';
 import 'package:obtainium/custom_errors.dart';
 import 'package:obtainium/models/app.dart';
 import 'package:obtainium/services/http_service.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _release(String tag, String name, DateTime publishedAt) =>
@@ -89,6 +90,45 @@ void main() {
       deviceChannel,
       null,
     );
+  });
+
+  test('selects the Vintanium prerelease and universal APK', () async {
+    final release = _release(
+      'v1.7.6-0.1.0',
+      'Vintanium',
+      DateTime(2026, 12, 28),
+    );
+    release['prerelease'] = true;
+    release['assets'] = [
+      for (final name in [
+        'Vintanium-VG-001-debug.apk',
+        'Vintanium-1.7.6-0.1.0-universal.apk',
+        'SHA256SUMS.txt',
+      ])
+        {
+          'name': name,
+          'url': 'https://example.com/$name',
+          'browser_download_url': 'https://example.com/$name',
+        },
+    ];
+    final app = createVintaniumSelfApp(
+      packageName: vintaniumPackageId,
+      version: '1.7.6-0.0.9',
+    );
+    final details = await GitHub().fetchReleaseDetailsWithTagFallback(
+      vintaniumRepositoryUrl,
+      {
+        ...app.additionalSettings,
+        'sortMethodChoice': 'date',
+        'updateHealthArchived': 'off',
+        'minimumUpdateAgeDays': '0',
+      },
+      (_) async => 'https://api.github.com/repos/dodoko-yuria/Vintanium/releases',
+      null,
+      releaseListLoader: (_) async => [release],
+    );
+    expect(details.version, 'v1.7.6-0.1.0');
+    expect(details.apkUrls.single.key, 'Vintanium-1.7.6-0.1.0-universal.apk');
   });
 
   group('fetchAllForgejoPages', () {

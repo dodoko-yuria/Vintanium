@@ -8,7 +8,7 @@ import 'package:obtainium/installers/installer.dart';
 import 'package:obtainium/providers/apps_provider.dart';
 import 'package:obtainium/core/logging/app_logger.dart';
 import 'package:obtainium/providers/source_provider.dart';
-import 'package:obtainium/utils/string_utils.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 
 const int _androidApiLevelS = 31;
 
@@ -23,9 +23,9 @@ class StockInstaller extends Installer {
 
   @override
   Future<bool> canInstallSilently(App app) async {
-    if (isObtainiumVariant(app.id)) {
+    if (isVintaniumPackage(app.id)) {
       AppLogger.info(
-        'App will not be installed silently: Obtainium cannot silently install itself: ${app.id}',
+        'App will not be installed silently: Vintanium cannot silently install itself: ${app.id}',
       );
       return false;
     }
@@ -44,10 +44,10 @@ class StockInstaller extends Installer {
       return false;
     }
     if (installerPackageName == null ||
-        !isObtainiumVariant(installerPackageName)) {
+        !isVintaniumPackage(installerPackageName)) {
       // If we did not install the app, silent install is not possible
       AppLogger.info(
-        'App will not be installed silently: Obtainium is not the installing package (current installer: $installerPackageName): ${app.id}',
+        'App will not be installed silently: Vintanium is not the installing package (current installer: $installerPackageName): ${app.id}',
       );
       return false;
     }

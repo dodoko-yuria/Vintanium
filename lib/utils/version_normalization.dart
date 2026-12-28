@@ -229,3 +229,21 @@ bool isPreReleaseMajorMatch(String tag, String installed) {
   final installedMajor = _firstNumber.firstMatch(installedCore.join('.'));
   return installedMajor != null && installedMajor.group(0) == match.group(1);
 }
+
+
+/// Compares the base and fork versions in tags such as 1.7.6-0.1.10.
+/// Returns null for other formats so their existing comparison is unchanged.
+int? comparePairedVersions(String first, String second) {
+  final pattern = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)-(\d+)\.(\d+)\.(\d+)$');
+  final a = pattern.firstMatch(first.trim());
+  final b = pattern.firstMatch(second.trim());
+  if (a == null || b == null) return null;
+  for (var i = 1; i <= 6; i++) {
+    final x = BigInt.tryParse(a.group(i)!);
+    final y = BigInt.tryParse(b.group(i)!);
+    if (x == null || y == null) return null;
+    final comparison = x.compareTo(y);
+    if (comparison != 0) return comparison;
+  }
+  return 0;
+}

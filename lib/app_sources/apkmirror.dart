@@ -12,9 +12,9 @@ import 'package:obtainium/components/generated_form_model.dart';
 import 'package:obtainium/core/logging/app_logger.dart';
 import 'package:obtainium/custom_errors.dart';
 import 'package:obtainium/providers/apps_provider.dart';
-import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/providers/source_provider.dart';
 import 'package:obtainium/utils/min_update_age.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 
 /// The APKMirror maintainers do not allow for directly downloading APKs (PR #44)
 class APKMirror extends AppSource {
@@ -83,9 +83,11 @@ class APKMirror extends AppSource {
     String url, {
     bool forAPKDownload = false,
   }) async {
+    final ownId = await currentVintaniumPackageName();
+    final ownVersion = (await getInstalledInfo(ownId))?.versionName;
     final headers = {
       'User-Agent':
-          'Obtainium/${(await getInstalledInfo(obtainiumId))?.versionName ?? _fallbackVersion} (+https://github.com/ImranR98/Obtainium)',
+          'Vintanium/${ownVersion ?? _fallbackVersion} (+$vintaniumRepositoryUrl)',
     };
     final uri = Uri.tryParse(url);
     if (uri != null &&

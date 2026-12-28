@@ -11,6 +11,7 @@ import 'package:obtainium/providers/notifications_provider.dart';
 import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/providers/source_provider.dart';
 import 'package:obtainium/utils/native_features.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 import 'package:obtainium/pages/home.dart';
 import 'package:obtainium/theme.dart';
 import 'package:obtainium/utils/dynamic_color_utils.dart';
@@ -233,6 +234,22 @@ class _ObtainiumState extends State<Obtainium> {
     }
   }
 
+  Future<void> _addVintaniumSelf(AppsProvider apps) async {
+    try {
+      final packageName = await currentVintaniumPackageName();
+      if (packageName == null || packageName != vintaniumPackageId) return;
+      if (apps.apps.containsKey(packageName)) return;
+      final info = await getInstalledInfo(packageName);
+      final version = info?.versionName;
+      if (version == null || version.isEmpty) return;
+      await apps.saveApps([
+        createVintaniumSelfApp(packageName: packageName, version: version),
+      ], onlyIfExists: false);
+    } catch (err, stack) {
+      AppLogger.error(err, stackTrace: stack, message: 'Failed to add Vintanium');
+    }
+  }
+
   void _handleFirstRun(
     SettingsProvider settings,
     AppsProvider apps,
@@ -250,46 +267,12 @@ class _ObtainiumState extends State<Obtainium> {
       ),
     );
     if (isFirstRun) {
-      AppLogger.info('This is the first ever run of Obtainium.');
+      AppLogger.info('This is the first ever run of Vintanium.');
       if (!settings.isTV) {
         unawaited(Permission.notification.request());
       }
       if (!isFdroidBuild) {
-        getInstalledInfo(obtainiumId)
-            .then((value) {
-              if (value?.versionName != null) {
-                unawaited(
-                  apps.saveApps([
-                    App(
-                      id: obtainiumId,
-                      url: obtainiumUrl,
-                      author: 'ImranR98',
-                      name: 'Obtainium',
-                      installedVersion: value!.versionName,
-                      latestVersion: value.versionName!,
-                      apkUrls: [],
-                      preferredApkIndex: 0,
-                      additionalSettings: {
-                        installedVersionMatchSetting:
-                            InstalledVersionMatch.name.name,
-                        'versionDetection': true,
-                        'apkFilterRegEx': 'fdroid',
-                        'invertAPKFilter': true,
-                      },
-                      lastUpdateCheck: null,
-                      pinned: false,
-                    ),
-                  ], onlyIfExists: false),
-                );
-              }
-            })
-            .catchError((err, stack) {
-              AppLogger.error(
-                err,
-                stackTrace: stack,
-                message: 'Failed to add Obtainium on first run',
-              );
-            });
+        unawaited(_addVintaniumSelf(apps));
       }
     }
     final currentLang = context.locale.languageCode;

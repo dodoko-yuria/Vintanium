@@ -120,55 +120,57 @@ void main() {
     );
     await tester.pumpAndSettle();
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-    expect(find.bySemanticsLabel(RegExp('Add application')), findsOneWidget);
-    final listState = listKey.currentState!;
-    await tester.enterText(find.byKey(const ValueKey('search')), 'query');
-    await tester.drag(
-      find.byKey(const ValueKey('items')),
-      const Offset(0, -350),
-    );
-    await tester.pumpAndSettle();
-    final offset = listState.controller.offset;
-    expect(offset, greaterThan(0));
+    try {
+      expect(find.bySemanticsLabel(RegExp('Add application')), findsOneWidget);
+      final listState = listKey.currentState!;
+      await tester.enterText(find.byKey(const ValueKey('search')), 'query');
+      await tester.drag(
+        find.byKey(const ValueKey('items')),
+        const Offset(0, -350),
+      );
+      await tester.pumpAndSettle();
+      final offset = listState.controller.offset;
+      expect(offset, greaterThan(0));
 
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
-    expect(leftList, 1);
-    await tester.enterText(find.byKey(const ValueKey('draft')), 'draft URL');
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
-    expect(find.text('draft URL'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.import_export));
-    await tester.pumpAndSettle();
-    expect(find.text('Transfer page'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.settings));
-    await tester.pumpAndSettle();
-    expect(find.text('Settings page'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(navigationKey.currentState!.selectedIndex, 0);
-    expect(listKey.currentState, same(listState));
-    expect(listState.controller.offset, closeTo(offset, 1));
-    expect(find.text('query'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+      expect(leftList, 1);
+      await tester.enterText(find.byKey(const ValueKey('draft')), 'draft URL');
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+      expect(find.text('draft URL'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.import_export));
+      await tester.pumpAndSettle();
+      expect(find.text('Transfer page'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.settings));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings page'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(navigationKey.currentState!.selectedIndex, 0);
+      expect(listKey.currentState, same(listState));
+      expect(listState.controller.offset, closeTo(offset, 1));
+      expect(find.text('query'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
-    expect(find.text('draft URL'), findsOneWidget);
-    await tester.tap(find.text('Save draft'));
-    await tester.pumpAndSettle();
-    expect(added, 1);
-    expect(find.text('Details test-id'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(navigationKey.currentState!.selectedIndex, 0);
-    expect(listKey.currentState, same(listState));
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
-    expect(find.text('draft URL'), findsNothing);
-    expect(tester.takeException(), isNull);
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+      expect(find.text('draft URL'), findsOneWidget);
+      await tester.tap(find.text('Save draft'));
+      await tester.pumpAndSettle();
+      expect(added, 1);
+      expect(find.text('Details test-id'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(navigationKey.currentState!.selectedIndex, 0);
+      expect(listKey.currentState, same(listState));
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+      expect(find.text('draft URL'), findsNothing);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
-
 }
 
 class _NavigationList extends StatefulWidget {

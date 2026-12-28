@@ -264,6 +264,7 @@ class AppListTile extends StatelessWidget {
   /// Shape for the tile's selection/pinned highlight, so it matches the
   /// enclosing card's (or group segment's) corners. Falls back to the theme.
   final BorderRadius? borderRadius;
+  final bool classicPhoneStyle;
 
   const AppListTile({
     super.key,
@@ -277,6 +278,7 @@ class AppListTile extends StatelessWidget {
     required this.onToggleSelected,
     this.selectionMode = false,
     this.borderRadius,
+    this.classicPhoneStyle = false,
   });
 
   App get _app => appInMemory.app;
@@ -526,12 +528,17 @@ class AppListTile extends StatelessWidget {
             ),
             child: () {
               final metrics = AppTileMetrics(settingsProvider.appListDensity);
-              final tileShape = borderRadius != null
+              final tileShape = classicPhoneStyle
+                  ? const RoundedRectangleBorder()
+                  : borderRadius != null
                   ? RoundedSuperellipseBorder(borderRadius: borderRadius!)
                   : Theme.of(context).listTileTheme.shape;
               final tile = ListTile(
                 autofocus: autofocus,
                 shape: tileShape,
+                contentPadding: classicPhoneStyle
+                    ? const EdgeInsets.symmetric(horizontal: 16)
+                    : null,
                 tileColor: _app.pinned
                     ? Theme.of(
                         context,
@@ -629,9 +636,12 @@ class AppListTile extends StatelessWidget {
                     : trailingRow,
                 onTap: onTap,
               );
-              final tileChild = _app.disabled
-                  ? Opacity(opacity: 0.5, child: tile)
+              final inkTile = classicPhoneStyle
+                  ? Material(type: MaterialType.transparency, child: tile)
                   : tile;
+              final tileChild = _app.disabled
+                  ? Opacity(opacity: 0.5, child: inkTile)
+                  : inkTile;
               if (settingsProvider.isTV) {
                 return TvFocusRing(
                   borderRadius:

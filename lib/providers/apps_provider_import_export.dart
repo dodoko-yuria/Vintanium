@@ -14,6 +14,7 @@ import 'package:obtainium/providers/document_tree_bridge.dart';
 import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/providers/source_provider.dart';
 import 'package:obtainium/utils/app_id_utils.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 import 'package:shared_storage/shared_storage.dart' as saf;
 
 String? resolveImportedInstalledVersion(
@@ -246,9 +247,8 @@ extension AppsProviderImportExport on AppsProvider {
     for (var i = 0; i < importedApps.length; i++) {
       final a = importedApps[i];
       final installedInfo = await getInstalledInfo(a.id);
-      importedApps[i] = prepareImportedApp(
-        a,
-        realInstalledVersionOf(a, installedInfo),
+      importedApps[i] = await prepareVintaniumSelfAppForDevice(
+        prepareImportedApp(a, realInstalledVersionOf(a, installedInfo)),
       );
     }
     await saveApps(importedApps, onlyIfExists: false);

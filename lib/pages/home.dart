@@ -416,6 +416,7 @@ class _HomePageState extends State<HomePage> {
       selectedAppId: useTwoPane ? selectedAppId : null,
       onSelectionChanged: setAppsSelecting,
       showSettingsButton: !showTabs,
+      classicPhoneLayout: showTabs,
       isActive: isActive,
     );
 
@@ -507,7 +508,6 @@ class _HomePageState extends State<HomePage> {
               tr('settings'),
             ],
             addEnabled: !loadingApps,
-            listAction: appsSelecting ? actionsFab : null,
             onLeaveApps: () =>
                 appsPageKey.currentState?.clearSelectionForNavigation(),
             onAppAdded: onAppAdded,

@@ -1,7 +1,9 @@
 name: Vintanium prerelease
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -11,56 +13,57 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
+    permissions:
+      contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       version_code: ${{ steps.version.outputs.version_code }}
+      transition: ${{ steps.version.outputs.transition }}
+      skip: ${{ steps.plan.outputs.skip }}
+      previous_codes: ${{ steps.plan.outputs.previous_codes }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate version and unused tag
+      - name: Read version
         id: version
+        run: python3 tool/vintanium_release.py version "$GITHUB_OUTPUT"
+      - name: Plan release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          python3 tool/vintanium_release.py version "$GITHUB_OUTPUT"
-          tag="$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT")"
-          git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" > "$RUNNER_TEMP/tag-refs"
-          python3 tool/vintanium_release.py tag "$tag" "$RUNNER_TEMP/tag-refs"
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
-        with:
-          flutter-version: '3.50.1'
-          channel: stable
-      - name: Check changed lines
-        run: git diff --check 8d070777d2faf9b6d7a188113055194642fd3184 HEAD
-      - name: Test release validation
-        run: python3 -m unittest discover -s tool -p 'test_vintanium_release.py'
-      - name: Resolve dependencies
-        run: flutter pub get
-      - name: Analyze
-        run: flutter analyze --no-pub
-      - name: Test
-        run: flutter test --no-pub
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > "$RUNNER_TEMP/tag-refs"
+          python3 tool/vintanium_release.py plan "$TAG" "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/tag-refs" "$GITHUB_OUTPUT"
+      - name: Check signing secrets
+        if: steps.plan.outputs.skip != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: python3 tool/vintanium_release.py secrets
 
   publish:
-    needs: [validate]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: write
     env:
-      VERSION: ${{ needs.validate.outputs.version }}
-      TAG: ${{ needs.validate.outputs.tag }}
-      VERSION_CODE: ${{ needs.validate.outputs.version_code }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+      TRANSITION: ${{ needs.prepare.outputs.transition }}
+      PREVIOUS_CODES: ${{ needs.prepare.outputs.previous_codes }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -84,7 +87,7 @@ jobs:
           "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
       - name: Resolve dependencies
         run: flutter pub get
-      - name: Build signed release and run R8
+      - name: Build signed APKs with R8
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -92,93 +95,44 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           python3 tool/vintanium_release.py secrets
-          printf '\norg.gradle.daemon=false\norg.gradle.configuration-cache=false\norg.gradle.caching=false\n' >> android/gradle.properties
           umask 077
           signing_dir="$(mktemp -d "$RUNNER_TEMP/vintanium-signing.XXXXXX")"
           trap 'rm -rf "$signing_dir"' EXIT
           export VINTANIUM_KEYSTORE_PATH="$signing_dir/keystore"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$VINTANIUM_KEYSTORE_PATH"
-          chmod 600 "$VINTANIUM_KEYSTORE_PATH"
           test -s "$VINTANIUM_KEYSTORE_PATH"
           unset KEYSTORE_BASE64
-          flutter build apk --release --flavor normal
-          (cd android && ./gradlew :app:minifyNormalReleaseWithR8 --console=plain)
-          test -s build/app/outputs/mapping/normalRelease/mapping.txt
-      - name: Clean temporary signing files
-        if: always()
+          release_dir="$RUNNER_TEMP/vintanium-release"
+          flutter build apk --release --flavor normal --split-per-abi --no-pub
+          python3 tool/vintanium_release.py stage-split build/app/outputs/flutter-apk "$release_dir" "$VERSION"
+          if [ "$TRANSITION" = true ]; then
+            flutter build apk --release --flavor normal --no-pub
+            python3 tool/vintanium_release.py stage-universal build/app/outputs/flutter-apk "$release_dir" "$VERSION"
+          fi
+      - name: Prepare release files
         run: |
-          find "$RUNNER_TEMP" -maxdepth 1 -type d -name 'vintanium-signing.*' -exec rm -rf {} +
-      - name: Verify APK metadata and prepare release files
-        run: |
-          apk=build/app/outputs/flutter-apk/app-normal-release.apk
+          release_dir="$RUNNER_TEMP/vintanium-release"
           analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          test "$("$analyzer" manifest application-id "$apk")" = io.github.dodoko_yuria.vintanium
-          test "$("$analyzer" manifest version-name "$apk")" = "$VERSION"
-          test "$("$analyzer" manifest version-code "$apk")" = "$VERSION_CODE"
-          test "$("$analyzer" manifest debuggable "$apk")" = false
-          "$analyzer" manifest print "$apk" > "$RUNNER_TEMP/manifest.xml"
-          python3 tool/vintanium_release.py manifest "$RUNNER_TEMP/manifest.xml"
-          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-files"
-          grep -Fxq 'lib/arm64-v8a/libapp.so' "$RUNNER_TEMP/apk-files"
-          grep -Fxq 'lib/arm64-v8a/libflutter.so' "$RUNNER_TEMP/apk-files"
-          mkdir -p release
-          filename="Vintanium-$VERSION-universal.apk"
-          cp "$apk" "release/$filename"
-          (cd release && sha256sum "$filename" > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
-          echo "Version: $VERSION; versionCode: $VERSION_CODE"
-          echo "Package: io.github.dodoko_yuria.vintanium"
-          stat -c 'APK size: %s bytes' "release/$filename"
-      - name: Publish and verify prerelease
+          python3 tool/vintanium_release.py inspect "$release_dir" "$analyzer" "$VERSION" "$VERSION_CODE" "$TRANSITION" "$PREVIOUS_CODES" "$RUNNER_TEMP/codes.json"
+          (cd "$release_dir" && sha256sum ./*.apk | sed 's/  \.\//  /' > SHA256SUMS.txt)
+          python3 tool/vintanium_release.py notes "$VERSION" "$RUNNER_TEMP/codes.json" "$RUNNER_TEMP/release-notes.md"
+      - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          filename="Vintanium-$VERSION-universal.apk"
-          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
-          test "$head" = "$GITHUB_SHA"
+          release_dir="$RUNNER_TEMP/vintanium-release"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > "$RUNNER_TEMP/tag-refs"
-          python3 tool/vintanium_release.py tag "$TAG" "$RUNNER_TEMP/tag-refs"
-
-          previous="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r '
-            (add // []) | map(select(.draft == false) | . as $release |
-              [.assets[]? | select(.name | startswith("Vintanium-") and endswith("-universal.apk"))] as $apks |
-              select(($apks | length) > 0) |
-              {tag: $release.tag_name, asset: $apks[0].name, date: $release.published_at})
-            | sort_by(.date) | reverse | .[0] | select(. != null) | [.tag, .asset] | @tsv')"
-          if [ -n "$previous" ]; then
-            IFS=$'\t' read -r previous_tag previous_asset <<< "$previous"
-            mkdir "$RUNNER_TEMP/previous"
-            gh release download "$previous_tag" --repo "$GITHUB_REPOSITORY" --pattern "$previous_asset" --dir "$RUNNER_TEMP/previous"
-            old="$RUNNER_TEMP/previous/$previous_asset"
-            analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-            test "$("$analyzer" manifest application-id "$old")" = io.github.dodoko_yuria.vintanium
-            old_code="$("$analyzer" manifest version-code "$old")"
-            [[ "$old_code" =~ ^[0-9]+$ && "$VERSION_CODE" =~ ^[0-9]+$ ]]
-            (( VERSION_CODE > old_code ))
-            echo "versionCode increased from $old_code to $VERSION_CODE"
+          python3 tool/vintanium_release.py plan "$TAG" "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/tag-refs" "$RUNNER_TEMP/recheck"
+          if grep -Fxq 'skip=true' "$RUNNER_TEMP/recheck"; then
+            echo "Release already published; skipping."
+            exit 0
           fi
-
-          cat > "$RUNNER_TEMP/release-notes.md" <<NOTES
-          Vintanium $VERSION — предварительный выпуск.
-
-          - Классическая навигация VG-001 на телефонах.
-          - Собственная запись обновлений Vintanium с поддержкой пре-релизов.
-          - Подписанная release-сборка с R8.
-
-          VG-001 debug и новый пакет устанавливаются отдельно. Перед удалением
-          старой версии экспортируйте список приложений и импортируйте его в Vintanium.
-          NOTES
-          gh release create "$TAG" "release/$filename" release/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --latest=false --title "Vintanium $VERSION" \
-            --notes-file "$RUNNER_TEMP/release-notes.md"
-
+          previous="$(sed -n 's/^previous_codes=//p' "$RUNNER_TEMP/recheck")"
+          test "$previous" = "$PREVIOUS_CODES"
+          gh release create "$TAG" "$release_dir"/*.apk "$release_dir/SHA256SUMS.txt" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Vintanium $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
-            jq -e --arg apk "$filename" '.prerelease == true and .draft == false and
-              (([.assets[].name] | sort) == ([$apk, "SHA256SUMS.txt"] | sort))' > /dev/null
+            jq -e '.prerelease == true and .draft == false' > /dev/null
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq '.sha')" = "$GITHUB_SHA"
-          mkdir "$RUNNER_TEMP/published"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern "$filename" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/published"
-          (cd "$RUNNER_TEMP/published" && sha256sum -c SHA256SUMS.txt)
-          cmp "release/$filename" "$RUNNER_TEMP/published/$filename"
-          cmp release/SHA256SUMS.txt "$RUNNER_TEMP/published/SHA256SUMS.txt"

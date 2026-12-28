@@ -1,38 +1,30 @@
-# VG-002 releases
+# Vintanium releases
 
-Run **Vintanium prerelease** manually from the Actions tab on `main`.
-The workflow validates the version, runs Flutter and release-validation tests,
-builds the normal release with R8, verifies the APK and publishes a prerelease.
+The [release workflow](../.github/workflows/release.yml) runs only on pushes to `main`. It reads `pubspec.yaml` before installing the Android toolchain. A published version is skipped. A draft, an orphan tag or a failed API request stops the release. Runs are serialized without cancelling an active publication.
 
-The version in `pubspec.yaml` has the form
-`<Obtainium version>-<Vintanium version>+<build number>`.
-For `1.7.6-0.1.0+2365`, the tag is `v1.7.6-0.1.0` and the normal
-APK versionCode is 3365. Gradle adds 1000 to the build number. Split APKs
-multiply the result by 10 and add the ABI code. Increase the build number
-for each release.
+The [verification workflow](../.github/workflows/verify.yml) is started manually from Actions. It runs analysis, tests and unsigned release builds without access to signing secrets or publication.
+
+## Versions and APKs
+
+The version format is `<Obtainium version>-<Vintanium version>+<build number>`. For `1.7.6-0.1.1+2366`, the tag is `v1.7.6-0.1.1`. Gradle adds 1000 to the build number. Split APKs multiply that value by 10 and add 3 for arm64-v8a, 2 for armeabi-v7a or 1 for x86_64. The resulting codes are 33663, 33662 and 33661. The transition universal APK has code 3366.
+
+The workflow builds all three splits in one invocation. Only `1.7.6-0.1.1` also builds a universal APK for installations that still use the old universal-only self-update filter. Prepared APKs are inspected for the package ID and version codes. The release includes the APKs and one `SHA256SUMS.txt`.
+
+The published release body contains a machine-readable versionCode block by ABI. New codes must exceed those for the same ABI in the previous published release, or the previous universal code during the transition. For `v1.7.6-0.1.0`, which predates the block, the workflow reads the tagged pubspec and Gradle formula. Pre-releases are included when selecting the previous release.
 
 ## Signing
 
-Add the following repository Actions secrets
+The workflow uses four repository Actions secrets
 
 - `KEYSTORE_BASE64`
 - `KEYSTORE_PASSWORD`
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
 
-Keep the keystore and its passwords in a secure backup. The same key is
-required for future Android updates. The workflow does not pin or verify a
-certificate fingerprint. The workflow never publishes an unsigned or debug APK.
+The keystore is decoded into a temporary directory and removed after the build. R8 remains enabled in the release build. The workflow does not pin a certificate fingerprint or publish the keystore and mapping files. Keep a secure backup of the signing key for future updates.
 
-Local release builds can still use `android/key.properties`. Keep that file
-and the keystore outside Git.
-
-The workflow checks the R8 task and mapping file. GitHub-hosted runners do
-not provide private long-term mapping storage in this setup. The mapping
-is not uploaded or included in the release.
+For local signing, configure `android/key.properties` and keep it and the keystore out of Git.
 
 ## Installation
 
-The release package is `io.github.dodoko_yuria.vintanium`. It installs
-separately from VG-001 debug and Obtainium. Export the app list from the old
-installation, then import it into Vintanium before removing the old app.
+The normal package ID is `io.github.dodoko_yuria.vintanium`. It installs separately from Obtainium and the debug package. Export the app list from the old installation and import it into Vintanium before removing the old app.

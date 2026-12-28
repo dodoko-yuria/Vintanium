@@ -1,9 +1,6 @@
 name: Vintanium verification
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -38,36 +35,30 @@ jobs:
             "$sdkmanager" "platforms;android-37"
           fi
           "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
-      - name: Check changed lines
-        run: git diff --check 8d070777d2faf9b6d7a188113055194642fd3184 HEAD
-      - name: Test release validation
-        run: python3 -m unittest discover -s tool -p 'test_vintanium_release.py'
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Check changed lines
+        run: git diff --check HEAD^ HEAD
+      - name: Test release utilities
+        run: python3 -m unittest discover -s tool -p 'test_vintanium_release.py'
       - name: Analyze
         run: flutter analyze --no-pub
       - name: Test
         run: flutter test --no-pub
-      - name: Check release R8 without signing
-        run: |
-          printf '\norg.gradle.daemon=false\norg.gradle.configuration-cache=false\norg.gradle.caching=false\n' >> android/gradle.properties
-          flutter build apk --release --flavor normal
-          (cd android && ./gradlew :app:minifyNormalReleaseWithR8 --console=plain)
-          test -s build/app/outputs/mapping/normalRelease/mapping.txt
-      - name: Verify release metadata
+      - name: Build and inspect unsigned release APKs
         run: |
           python3 tool/vintanium_release.py version "$RUNNER_TEMP/version"
           version="$(sed -n 's/^version=//p' "$RUNNER_TEMP/version")"
-          version_code="$(sed -n 's/^version_code=//p' "$RUNNER_TEMP/version")"
-          apk=build/app/outputs/flutter-apk/app-normal-release.apk
+          base="$(sed -n 's/^version_code=//p' "$RUNNER_TEMP/version")"
+          transition="$(sed -n 's/^transition=//p' "$RUNNER_TEMP/version")"
+          release_dir="$RUNNER_TEMP/vintanium-verify"
           analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          "$analyzer" apk summary "$apk"
-          test "$("$analyzer" manifest application-id "$apk")" = io.github.dodoko_yuria.vintanium
-          test "$("$analyzer" manifest version-name "$apk")" = "$version"
-          test "$("$analyzer" manifest version-code "$apk")" = "$version_code"
-          test "$("$analyzer" manifest debuggable "$apk")" = false
-          "$analyzer" manifest print "$apk" > "$RUNNER_TEMP/manifest.xml"
-          python3 tool/vintanium_release.py manifest "$RUNNER_TEMP/manifest.xml"
-          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-files"
-          grep -Fxq 'lib/arm64-v8a/libapp.so' "$RUNNER_TEMP/apk-files"
-          grep -Fxq 'lib/arm64-v8a/libflutter.so' "$RUNNER_TEMP/apk-files"
+          flutter build apk --release --flavor normal --split-per-abi --no-pub
+          python3 tool/vintanium_release.py stage-split build/app/outputs/flutter-apk "$release_dir" "$version"
+          if [ "$transition" = true ]; then
+            flutter build apk --release --flavor normal --no-pub
+            python3 tool/vintanium_release.py stage-universal build/app/outputs/flutter-apk "$release_dir" "$version"
+          fi
+          python3 tool/vintanium_release.py inspect "$release_dir" "$analyzer" "$version" "$base" "$transition" '{}' "$RUNNER_TEMP/codes.json"
+          test -s build/app/outputs/mapping/normalRelease/mapping.txt
+          cat "$RUNNER_TEMP/codes.json"

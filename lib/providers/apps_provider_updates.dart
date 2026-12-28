@@ -10,6 +10,7 @@ import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/providers/source_provider.dart';
 import 'package:obtainium/utils/update_health.dart';
 import 'package:obtainium/utils/min_update_age.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 
 /// Stamps when [newApp]'s latest version changed. With the
 /// `detectionDateAsReleaseDate` setting on, that time also stands in for the
@@ -41,13 +42,14 @@ extension AppsProviderUpdates on AppsProvider {
   /// a few [saveApps] calls instead of saving (and triggering a full UI
   /// rebuild) once per app.
   Future<App?> fetchUpdate(String appId, {bool allowDisabled = false}) async {
-    final App? currentApp = apps[appId]?.app;
+    final App? storedApp = apps[appId]?.app;
     // Pause update checks until the user resolves a pending repo rename.
-    if (currentApp == null ||
-        (!allowDisabled && currentApp.disabled) ||
-        currentApp.hasPendingRepoRename) {
+    if (storedApp == null ||
+        (!allowDisabled && storedApp.disabled) ||
+        storedApp.hasPendingRepoRename) {
       return null;
     }
+    final currentApp = await prepareVintaniumSelfAppForDevice(storedApp);
     final SourceProvider sourceProvider = SourceProvider();
     App newApp = await sourceProvider.getApp(
       sourceProvider.getSource(
@@ -63,7 +65,13 @@ extension AppsProviderUpdates on AppsProvider {
       // minimum age (supply-chain delay).
       newApp = applyMinAgeSuppression(currentApp, newApp);
     }
-    if (currentApp.preferredApkIndex < newApp.apkUrls.length) {
+    if (usesStandardVintaniumFilter(currentApp)) {
+      newApp = await prepareVintaniumSelfAppForDevice(newApp);
+      if (newApp.apkUrls.isEmpty && !currentApp.settings.getBool('trackOnly')) {
+        throw NoAPKError();
+      }
+    } else if (currentApp.preferredApkIndex >= 0 &&
+        currentApp.preferredApkIndex < newApp.apkUrls.length) {
       newApp = newApp.copyWith(preferredApkIndex: currentApp.preferredApkIndex);
     } else if (newApp.apkUrls.isNotEmpty) {
       newApp = newApp.copyWith(preferredApkIndex: 0);

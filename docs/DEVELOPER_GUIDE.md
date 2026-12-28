@@ -985,3 +985,13 @@ afterwards.
 | Add a reusable widget/dialog | `components/ui_widgets.dart` (or a dedicated component file) |
 | Theme/shape/motion tweaks | `buildObtainiumTheme()` in `lib/theme.dart` (`positionalTileRadius`, `StadiumBorder`, `ExpressiveMotion` tokens all live here) |
 | Add or change an end-to-end test | `integration_test/` suites; run them with `tool/e2e.sh` (see "End-to-end tests" above) |
+
+---
+
+## 10. Vintanium phone list and releases
+
+The classic list is enabled by the phone-layout branch in `home.dart`. The selection helper in `app_list_selection.dart` intersects selected IDs with visible IDs before bulk actions. The self-update filter and ABI selection live in `vintanium_identity.dart`.
+
+Release publication runs on pushes to `main`. Analysis, tests and unsigned builds are available through the manual verification workflow. The release guide in [VG-002-release.md](./VG-002-release.md) covers version codes, signing and the one-time universal transition.
+
+The source icon is `assets/graphics/vintanium-source.webp`. To regenerate the raster and vector assets, install Pillow and run `python3 tool/generate_vintanium_icons.py`. Android launcher generation is configured in `pubspec.yaml`.

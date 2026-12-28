@@ -19,6 +19,7 @@ import 'package:obtainium/providers/notifications_provider.dart';
 import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/providers/source_provider.dart';
 import 'package:obtainium/utils/app_id_utils.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// App persistence (load/save/remove), icons, and version-detection helpers.
@@ -304,6 +305,7 @@ extension AppsProviderLifecycle on AppsProvider {
             .listSync()
             .map((item) async {
               App? app;
+              var selfMigrated = false;
               if (item.path.toLowerCase().endsWith('.json') &&
                   (singleId == null ||
                       item.path.split('/').last.toLowerCase() ==
@@ -312,6 +314,9 @@ extension AppsProviderLifecycle on AppsProvider {
                   app = appFromStoredJson(
                     jsonDecode(await File(item.path).readAsString()),
                   );
+                  final prepared = await prepareVintaniumSelfAppForDevice(app!);
+                  selfMigrated = !identical(prepared, app);
+                  app = prepared;
                 } catch (err) {
                   if (err is FormatException) {
                     // Genuinely corrupt JSON: set it aside so it stops failing.
@@ -369,6 +374,8 @@ extension AppsProviderLifecycle on AppsProvider {
                     if (moddedApp.installedVersion == null) {
                       removedAppIds.add(moddedApp.id);
                     }
+                  } else if (selfMigrated) {
+                    correctedApps.add(app);
                   }
                   // Update the app in memory with install info and corrections
                   apps.update(

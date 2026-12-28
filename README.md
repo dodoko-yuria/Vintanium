@@ -1,101 +1,52 @@
-<!-- <div align="center"><a href="https://github.com/Safouene1/support-palestine-banner/blob/master/Markdown-pages/Support.md"><img src="https://raw.githubusercontent.com/Safouene1/support-palestine-banner/master/banner-support.svg" alt="Support Palestine" style="width: 100%;"></a></div> -->
-<!-- Banner temporarily removed for reasons, will re-enable or replace shortly -->
+# ![Vintanium](./assets/graphics/icon_small.png) Vintanium
 
-# ![Obtainium Icon](./assets/graphics/icon_small.png) Obtainium
+Vintanium is an Android fork of [Obtainium](https://github.com/ImranR98/Obtainium) that installs and updates apps directly from their release sources. It keeps the classic phone navigation and app list, with a compact command bar for search, selection and bulk actions.
 
-Get Android app updates straight from the source.
+## Downloads
 
-Obtainium allows you to install and update apps directly from their releases pages, and receive notifications when new releases are made available.
+Get APKs from [all Vintanium releases](https://github.com/dodoko-yuria/Vintanium/releases), including prereleases. Each release includes a `SHA256SUMS.txt` file for checking downloads.
 
-Learn More:
-- [Obtainium Wiki](https://wiki.obtainium.imranr.dev/) ([repository](https://github.com/ImranR98/Obtainium-Wiki))
-- [Obtainium 101](https://www.youtube.com/watch?v=0MF_v2OBncw)
-- [How to Use Obtainium: Beginner to Advanced Guide](https://www.youtube.com/watch?v=BlzdK-L5wFg)
+| APK | Device |
+| --- | --- |
+| `arm64-v8a` | Most modern 64-bit ARM Android devices |
+| `armeabi-v7a` | 32-bit ARM Android devices |
+| `x86_64` | 64-bit x86 Android devices and emulators |
 
-Other Links:
-- [Website](https://obtainium.imranr.dev) ([repository](https://github.com/ImranR98/obtainium.imranr.dev))
-- [Crowdsourced app configurations](https://apps.obtainium.imranr.dev/) ([repository](https://github.com/ImranR98/apps.obtainium.imranr.dev))
-- ["Verified Apps"](https://github.com/privacyguides/verified-apps-android) - App verification tool (recommended, integrates with Obtainium)
-- [Side Of Burritos - You should use this instead of F-Droid | How to use app RSS feed](https://youtu.be/FFz57zNR_M0) - Original motivation for this app
+If you are updating from the older universal build, the [1.7.6-0.1.1 transition release](https://github.com/dodoko-yuria/Vintanium/releases/tag/v1.7.6-0.1.1) also includes a universal APK. Later releases provide the three architecture-specific APKs. Vintanium selects a compatible APK for its own updates. If you missed the transition, you can install the appropriate newer APK over the existing Vintanium installation.
 
-Currently supported App sources:
-- Open Source - General:
-  - [GitHub](https://github.com/)
-  - [GitLab](https://gitlab.com/)
-  - [Forgejo](https://forgejo.org/) ([Codeberg](https://codeberg.org/))
-  - [F-Droid](https://f-droid.org/)
-  - Third Party F-Droid Repos
-  - [IzzyOnDroid](https://android.izzysoft.de/)
-  - [SourceHut](https://git.sr.ht/)
-- Other - General:
-  - [APKPure](https://apkpure.net/)
-  - [Aptoide](https://aptoide.com/)
-  - [Uptodown](https://uptodown.com/)
-  - [itch.io](https://itch.io/)
-  - [Huawei AppGallery](https://appgallery.huawei.com/)
-  - [Tencent App Store](https://sj.qq.com/)
-  - [vivo App Store (CN)](https://h5.appstore.vivo.com.cn/)
-  - [RuStore](https://rustore.ru/)
-  - [Farsroid](https://www.farsroid.com)
-  - [Samsung Galaxy Store](https://galaxystore.samsung.com/)
-  - [LiteAPKs](https://liteapks.com/)
-  - [APK4Free](https://apk4free.net/)
-  - [CoolApk](https://coolapk.com/)
-  - [SourceForge](https://sourceforge.net/)
-  - Jenkins Jobs
-  - [APKMirror](https://apkmirror.com/) *(Track-Only)*
-  - [RockMods](https://rockmods.net/) *(Track-Only)*
-- Other - App-Specific:
-  - [Telegram App](https://telegram.org/)
-  - [Neutron Code](https://neutroncode.com/)
-- Direct APK Link
-- "HTML" (Fallback): Any other URL that returns an HTML page with links to APK files
+## Installation and migration
 
-## Finding App Configurations
+Download the APK matching your device and allow installation from the app you use to open it. Vintanium and the original Obtainium have different package IDs and can be installed separately.
 
-You can find crowdsourced app configurations at [apps.obtainium.imranr.dev](https://apps.obtainium.imranr.dev).
+To move from Obtainium, export your app list or backup in Obtainium, then import it in Vintanium. Keep the original data until you have checked the imported entries. Updating an existing Vintanium installation requires a build signed with the same key.
 
-If you can't find the configuration for an app you want, feel free to leave a request on the [issues page](https://github.com/ImranR98/apps.obtainium.imranr.dev/issues).
+## What changes
 
-Or, contribute some configurations to the website by creating a PR at [this repo](https://github.com/ImranR98/apps.obtainium.imranr.dev).
+The phone list uses a compact command bar and simple group headings. Search opens on demand, while active filters can be edited or cleared. TV and two-pane layouts retain their existing behavior. Vintanium also has its own icon and tracks its own prereleases with ABI selection.
 
-## Installation
+## Versions
 
-[<img src="https://github.com/machiav3lli/oandbackupx/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png"
-    alt="Get it on GitHub"
-    height="80">](https://github.com/ImranR98/Obtainium/releases)
-[<img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
-     alt="Get it on IzzyOnDroid"
-     height="80">](https://apt.izzysoft.de/fdroid/index/apk/dev.imranr.obtainium)
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-    alt="Get it on F-Droid"
-    height="80">](https://f-droid.org/packages/dev.imranr.obtainium.fdroid/)
+In `1.7.6-0.1.1`, `1.7.6` is the Obtainium base version and `0.1.1` is the Vintanium version. The build number in `pubspec.yaml` increases separately to allow Android updates.
 
-### Google TV or Fire TV
+## Checks and builds
 
-Use the app `Downloader` with the code 4982362.
+To check for app updates manually, pull down on the app list or use the refresh button when enabled in settings.
 
-### Verification info
+The [release workflow](https://github.com/dodoko-yuria/Vintanium/actions/workflows/release.yml) runs on pushes to `main` and publishes prereleases when the version is new. The [verification workflow](https://github.com/dodoko-yuria/Vintanium/actions/workflows/verify.yml) runs on demand from Actions and performs analysis, tests and an unsigned release build.
 
-- Package name: `dev.imranr.obtainium`
-- SHA-256 hash of signing certificate:
-  ```text
-  B3:53:60:1F:6A:1D:5F:D6:60:3A:E2:F5:0B:E8:0C:F3:01:36:7B:86:B6:AB:8B:1F:66:24:3D:A9:6C:D5:73:62
-  ```
-  - Note: The above signature is also valid for the F-Droid flavour of Obtainium, thanks to [reproducible builds](https://f-droid.org/docs/Reproducible_Builds/).
-- PGP Public Key (to verify APK hashes): [pgp-public-key.asc](pgp-public-key.asc)
-  - Fingerprint: `8E27 EC48 A4FE 21C7 1055 E2E3 C4EB 2B69 C138 EBEA`
-  - Also available via [GitHub](https://github.com/ImranR98.gpg) and [keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x8e27ec48a4fe21c71055e2e3c4eb2b69c138ebea)
+To build from source with the Flutter version used in the workflows and the Android SDK installed, run
 
-## Contributing / Developing
+```sh
+flutter pub get
+flutter build apk --release --flavor normal --split-per-abi --no-pub
+```
 
-Please see the pertinent documentation, [on contributing](docs/CONTRIBUTING.md) and [the developer guide](docs/DEVELOPER_GUIDE.md) (architecture description).
+For a signed local release, configure `android/key.properties` as described in the [Flutter Android signing guide](https://docs.flutter.dev/deployment/android#sign-the-app). Keep signing files out of Git. Release automation and version codes are described in [the release guide](./docs/VG-002-release.md).
 
-## Limitations
-- For some sources, data is gathered using Web scraping and can easily break due to changes in website design. In such cases, more reliable methods may be unavailable.
+## Project links
 
-## Screenshots
-
-| <img src="./assets/screenshots/1.apps.png" alt="Apps Page" /> | <img src="./assets/screenshots/2.dark_theme.png" alt="Dark Theme" />           | <img src="./assets/screenshots/3.material_you.png" alt="Material You" />    |
-| ------------------------------------------------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| <img src="./assets/screenshots/4.app.png" alt="App Page" />   | <img src="./assets/screenshots/5.app_opts.png" alt="App Options" /> | <img src="./assets/screenshots/6.app_webview.png" alt="App Web View" /> |
+- [Issues](https://github.com/dodoko-yuria/Vintanium/issues)
+- [Actions](https://github.com/dodoko-yuria/Vintanium/actions)
+- [Obtainium documentation](https://wiki.obtainium.imranr.dev/)
+- [Upstream Obtainium](https://github.com/ImranR98/Obtainium)
+- [License](./LICENSE.txt) — GPL-3.0

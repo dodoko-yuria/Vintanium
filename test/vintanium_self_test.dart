@@ -63,4 +63,89 @@ void main() {
       isFalse,
     );
   });
+  test('selects only matching release assets in device ABI order', () {
+    const version = '1.7.6-0.1.1';
+    MapEntry<String, String> apk(String abi, [String release = version]) =>
+        MapEntry('Vintanium-$release-$abi.apk', 'https://example.com/$abi');
+
+    final result = selectVintaniumAssets(
+      [
+        apk('x86_64'),
+        apk('universal'),
+        apk('armeabi-v7a'),
+        apk('arm64-v8a'),
+        apk('arm64-v8a', '1.7.6-0.1.0'),
+      ],
+      ['arm64-v8a', 'armeabi-v7a'],
+      version: 'v$version',
+    );
+    expect(result.map((entry) => entry.key), [
+      apk('arm64-v8a').key,
+      apk('armeabi-v7a').key,
+      apk('universal').key,
+    ]);
+    expect(
+      selectVintaniumAssets([apk('x86_64')], ['arm64-v8a'], version: version),
+      isEmpty,
+    );
+    expect(
+      selectVintaniumAssets([apk('universal')], [], version: version).single.key,
+      apk('universal').key,
+    );
+  });
+
+  test('migrates only the stock universal filter and refreshes the cache', () {
+    const version = '1.7.6-0.1.1';
+    MapEntry<String, String> apk(String abi) =>
+        MapEntry('Vintanium-$version-$abi.apk', 'https://example.com/$abi');
+    final original = createVintaniumSelfApp(
+      packageName: vintaniumPackageId,
+      version: '1.7.6-0.1.0',
+    );
+    final legacy = original.copyWith(
+      latestVersion: version,
+      additionalSettings: {
+        ...original.additionalSettings,
+        'apkFilterRegEx': legacyVintaniumAssetPattern,
+        'includePrereleases': false,
+      },
+      categories: ['Tools'],
+      apkUrls: [apk('universal')],
+      otherAssetUrls: [apk('arm64-v8a'), apk('x86_64')],
+      preferredApkIndex: 2,
+    );
+    final migrated = prepareVintaniumSelfApp(legacy, ['arm64-v8a']);
+    expect(migrated.additionalSettings['apkFilterRegEx'], vintaniumAssetPattern);
+    expect(migrated.additionalSettings['includePrereleases'], isFalse);
+    expect(migrated.categories, ['Tools']);
+    expect(migrated.apkUrls.map((entry) => entry.key), [
+      apk('arm64-v8a').key,
+      apk('universal').key,
+    ]);
+    expect(migrated.preferredApkIndex, 0);
+    final restored = prepareVintaniumSelfApp(migrated, ['x86_64']);
+    expect(restored.apkUrls.map((entry) => entry.key), [
+      apk('x86_64').key,
+      apk('universal').key,
+    ]);
+    expect(prepareVintaniumSelfApp(restored, ['x86_64']), same(restored));
+
+    for (final settings in [
+      {...legacy.additionalSettings, 'apkFilterRegEx': r'^custom.*'},
+      {...legacy.additionalSettings, 'invertAPKFilter': true},
+    ]) {
+      final custom = legacy.copyWith(additionalSettings: settings);
+      expect(prepareVintaniumSelfApp(custom, ['arm64-v8a']), same(custom));
+    }
+    final otherSource = legacy.copyWith(url: 'https://github.com/other/project');
+    expect(prepareVintaniumSelfApp(otherSource, ['arm64-v8a']), same(otherSource));
+  });
+
+  test('does not offer the same version after the universal transition', () {
+    final app = createVintaniumSelfApp(
+      packageName: vintaniumPackageId,
+      version: '1.7.6-0.1.1',
+    ).copyWith(latestVersion: 'v1.7.6-0.1.1');
+    expect(isAppUpdateable(app, SettingsProvider()), isFalse);
+  });
 }

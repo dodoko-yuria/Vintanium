@@ -61,7 +61,7 @@ class _CertificatePinningPageState extends State<CertificatePinningPage> {
                 ],
               ),
               SliverPadding(
-                padding: AppPaddings.page,
+                padding: HybridSurface.isActive(context) ? EdgeInsets.zero : AppPaddings.page,
                 sliver: SliverToBoxAdapter(
                   child: TvInitialFocus(
                     child: Column(
@@ -150,6 +150,7 @@ class _CertificatePinningPageState extends State<CertificatePinningPage> {
       spacing: AppSpacings.connectedGap,
       children: [
         ConnectedCard(
+          flattenInHybrid: true,
           isFirst: true,
           isLast: false,
           child: ToggleTile(
@@ -162,6 +163,7 @@ class _CertificatePinningPageState extends State<CertificatePinningPage> {
           ),
         ),
         ConnectedCard(
+          flattenInHybrid: true,
           isFirst: false,
           isLast: true,
           child: ListTile(
@@ -221,6 +223,7 @@ class _CertificatePinningPageState extends State<CertificatePinningPage> {
             ],
           ),
         CardTile(
+          flattenInHybrid: true,
           padding: EdgeInsets.zero,
           child: TvFocusRing(
             borderRadius: AppRadii.small,
@@ -258,6 +261,7 @@ class _CertificatePinningPageState extends State<CertificatePinningPage> {
       plural('certificateHash', set.certificates.length).toLowerCase(),
     ].join(' · ');
     return CardTile(
+      flattenInHybrid: true,
       padding: EdgeInsets.zero,
       child: TvFocusRing(
         borderRadius: AppRadii.small,
@@ -288,6 +292,7 @@ class _CertificatePinningPageState extends State<CertificatePinningPage> {
   Widget _restoreAllCard(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return CardTile(
+      flattenInHybrid: true,
       padding: EdgeInsets.zero,
       child: TvFocusRing(
         borderRadius: AppRadii.small,
@@ -311,7 +316,7 @@ class _CertificatePinningPageState extends State<CertificatePinningPage> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
-        builder: (_) => PinSetEditorPage(existing: set),
+        builder: (_) => HybridSurface.wrapRoute(context, PinSetEditorPage(existing: set)),
       ),
     );
   }
@@ -481,6 +486,7 @@ class _BuiltInPinCard extends StatelessWidget {
       children: [
         for (var i = 0; i < rows.length; i++)
           ConnectedCard(
+            flattenInHybrid: true,
             isFirst: i == 0,
             isLast: i == rows.length - 1,
             child: rows[i],
@@ -548,10 +554,10 @@ class _BuiltInCertificateTile extends StatelessWidget {
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
           traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
-          builder: (_) => PinnedCertificateDetailPage(
+          builder: (_) => HybridSurface.wrapRoute(context, PinnedCertificateDetailPage(
             host: host.host,
             certificate: certificate,
-          ),
+          )),
         ),
       ),
     );
@@ -618,7 +624,7 @@ class PinnedCertificateDetailPage extends StatelessWidget {
         slivers: [
           CustomAppBar(title: certificate.displayName),
           SliverPadding(
-            padding: AppPaddings.page,
+            padding: HybridSurface.isActive(context) ? EdgeInsets.zero : AppPaddings.page,
             sliver: SliverToBoxAdapter(
               child: TvInitialFocus(
                 child: FutureBuilder<PinnedCertificateContents>(
@@ -645,17 +651,25 @@ class PinnedCertificateDetailPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: AppSpacings.sectionGap,
                       children: [
-                        _CertificateInfoCard(
-                          host: host,
-                          certificate: certificate,
-                          contents: contents,
+                        Padding(
+                          padding: HybridSurface.isActive(context) ? AppPaddings.rowHorizontal : EdgeInsets.zero,
+                          child: _CertificateInfoCard(
+                            host: host, certificate: certificate, contents: contents,
+                          ),
                         ),
-                        _CertificatePemCard(pem: contents.pem),
+                        Padding(
+                          padding: HybridSurface.isActive(context) ? AppPaddings.rowHorizontal : EdgeInsets.zero,
+                          child: _CertificatePemCard(pem: contents.pem),
+                        ),
                         Row(
                           spacing: AppSpacings.md,
                           children: [
                             Expanded(
                               child: FilledButton.tonalIcon(
+                                style: HybridSurface.isActive(context) ? FilledButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  foregroundColor: Theme.of(context).colorScheme.primary,
+                                ) : null,
                                 onPressed: () =>
                                     copyToClipboard(context, contents.pem),
                                 icon: const Icon(Icons.copy),
@@ -664,6 +678,10 @@ class PinnedCertificateDetailPage extends StatelessWidget {
                             ),
                             Expanded(
                               child: FilledButton.icon(
+                                style: HybridSurface.isActive(context) ? FilledButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  foregroundColor: Theme.of(context).colorScheme.primary,
+                                ) : null,
                                 onPressed: () => _exportCertificate(
                                   context,
                                   certificate,

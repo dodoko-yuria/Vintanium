@@ -23,6 +23,7 @@ class GeneratedForm extends StatefulWidget {
     required this.items,
     required this.onValueChanges,
     this.tileMode = false,
+    this.classic = false,
     this.noTilePadding = false,
     this.autofocusFirstTextField = false,
     this.joinedTiles = true,
@@ -32,6 +33,7 @@ class GeneratedForm extends StatefulWidget {
   final OnValueChanges onValueChanges;
 
   final bool tileMode;
+  final bool classic;
   final bool noTilePadding;
   final bool joinedTiles;
 
@@ -284,13 +286,17 @@ class _GeneratedFormState extends State<GeneratedForm> {
               _scheduleRevalidation();
             });
           },
-          decoration: _fieldDecoration(
-            labelText:
-                tr(formItem.label) + (_isFieldRequired(formItem) ? ' *' : ''),
-            hintText: formItem.hint,
-            suffixIcon:
-                formItem.suffixIcon ?? _buildHelpSuffixIcon(formItem.helpUrl),
-          ),
+          decoration: widget.classic
+              ? InputDecoration(
+                  helperText: tr(formItem.label) + (_isFieldRequired(formItem) ? ' *' : ''),
+                  hintText: formItem.hint,
+                  suffixIcon: formItem.suffixIcon ?? _buildHelpSuffixIcon(formItem.helpUrl),
+                )
+              : _fieldDecoration(
+                  labelText: tr(formItem.label) + (_isFieldRequired(formItem) ? ' *' : ''),
+                  hintText: formItem.hint,
+                  suffixIcon: formItem.suffixIcon ?? _buildHelpSuffixIcon(formItem.helpUrl),
+                ),
           minLines: formItem.max <= 1 ? null : formItem.max,
           maxLines: formItem.max <= 1 ? 1 : formItem.max,
           validator: (value) {
@@ -356,10 +362,15 @@ class _GeneratedFormState extends State<GeneratedForm> {
         formItem.subtitleBuilder?.call(values) ??
         (formItem.subtitle == null ? null : tr(formItem.subtitle!));
     final dropdown = DropdownButtonFormField(
-      decoration: _fieldDecoration(
-        labelText: label + (formItem.required ? ' *' : ''),
-        suffixIcon: _buildHelpSuffixIcon(formItem.helpUrl),
-      ),
+      decoration: widget.classic
+          ? InputDecoration(
+              labelText: label,
+              suffixIcon: _buildHelpSuffixIcon(formItem.helpUrl),
+            )
+          : _fieldDecoration(
+              labelText: label + (formItem.required ? ' *' : ''),
+              suffixIcon: _buildHelpSuffixIcon(formItem.helpUrl),
+            ),
       initialValue: values[formItem.key],
       items: formItem.opts!.map((e2) {
         return DropdownMenuItem(value: e2.key, child: Text(tr(e2.value)));
@@ -562,6 +573,8 @@ class _GeneratedFormState extends State<GeneratedForm> {
       final isLastEntry = i == n - 1;
       cards.add(
         ConnectedCard(
+          transparent: widget.classic,
+          flattenInHybrid: true,
           isFirst: i == 0 ? isFirst : false,
           isLast: isLastEntry ? isLast : false,
           padding: null,
@@ -583,6 +596,7 @@ class _GeneratedFormState extends State<GeneratedForm> {
               GeneratedForm(
                 key: ValueKey('$fieldKey#$i#$generation'),
                 noTilePadding: widget.noTilePadding,
+                classic: widget.classic,
                 items: cloneFormItems(item.items)
                     .map(
                       (x) => x.map((y) {
@@ -602,7 +616,7 @@ class _GeneratedFormState extends State<GeneratedForm> {
                 },
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: EdgeInsets.symmetric(horizontal: HybridSurface.isActive(context) ? 0 : 8),
                 child: Row(
                   children: [
                     IconButton(
@@ -651,11 +665,13 @@ class _GeneratedFormState extends State<GeneratedForm> {
     if (n == 0) {
       cards.add(
         ConnectedCard(
+          transparent: widget.classic,
+          flattenInHybrid: true,
           isFirst: isFirst,
           isLast: isLast,
           padding: null,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: EdgeInsets.symmetric(horizontal: HybridSurface.isActive(context) ? 0 : 8),
             child: Row(
               children: [
                 const Spacer(),
@@ -754,7 +770,7 @@ class _GeneratedFormState extends State<GeneratedForm> {
     if (item is GeneratedFormDropdown) return _buildDropdown(item);
     if (item is GeneratedFormSlider) return _buildSlider(item);
     if (item is GeneratedFormSwitch) {
-      return ToggleTile(
+      final tile = ToggleTile(
         label: tr(item.label),
         value: values[item.key] as bool,
         subtitle: item.subtitle == null ? null : Text(tr(item.subtitle!)),
@@ -777,6 +793,30 @@ class _GeneratedFormState extends State<GeneratedForm> {
                   _scheduleRevalidation();
                 });
               }),
+      );
+      if (!widget.classic) return tile;
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(tile.label),
+                if (tile.subtitle != null) tile.subtitle!,
+              ],
+            ),
+          ),
+          if (tile.helpWidgets.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.help_outline),
+              tooltip: tr('about'),
+              onPressed: () => showHelpDialog(context, title: tile.label, content: tile.helpWidgets),
+            ),
+          const SizedBox(width: 8),
+          Switch(value: tile.value, onChanged: tile.onChanged),
+        ],
       );
     }
     if (item is GeneratedFormSubForm) {
@@ -837,6 +877,9 @@ class _GeneratedFormState extends State<GeneratedForm> {
         } else {
           rawTiles.add(
             ConnectedCard(
+              flattenInHybrid: !isFieldRow(r),
+              padding: isFieldRow(r) && HybridSurface.isActive(context)
+                  ? AppPaddings.rowHorizontal : EdgeInsets.zero,
               isFirst: widget.joinedTiles ? r == 0 || isHeaderRow(r - 1) : true,
               isLast: widget.joinedTiles
                   ? r == n - 1 || isHeaderRow(r + 1)

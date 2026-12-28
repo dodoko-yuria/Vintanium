@@ -124,16 +124,18 @@ class _ImportFromURLListPageState extends State<ImportFromURLListPage> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      16,
+                      HybridSurface.isActive(context) ? 0 : 16,
                       0,
-                      16,
+                      HybridSurface.isActive(context) ? 0 : 16,
                       MediaQuery.of(context).padding.bottom,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: AppSpacings.lg,
                       children: [
-                        ConnectedCard(
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: HybridSurface.isActive(context) ? 16 : 0),
+                          child: ConnectedCard(
                           color: Theme.of(
                             context,
                           ).colorScheme.surfaceContainerHighest,
@@ -161,8 +163,15 @@ class _ImportFromURLListPageState extends State<ImportFromURLListPage> {
                                   )
                                 : field;
                           }(),
-                        ),
+                        )),
                         OutlinedButton.icon(
+                          style: HybridSurface.isActive(context)
+                              ? OutlinedButton.styleFrom(
+                                  side: BorderSide.none,
+                                  alignment: Alignment.centerLeft,
+                                  foregroundColor: Theme.of(context).colorScheme.primary,
+                                )
+                              : null,
                           onPressed: controller.isImporting
                               ? null
                               : () {
@@ -175,6 +184,13 @@ class _ImportFromURLListPageState extends State<ImportFromURLListPage> {
                           label: Text(tr('importFromURLsInFile')),
                         ),
                         FilledButton(
+                          style: HybridSurface.isActive(context)
+                              ? FilledButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  disabledBackgroundColor: Colors.transparent,
+                                  foregroundColor: Theme.of(context).colorScheme.primary,
+                                )
+                              : null,
                           onPressed: controller.isImporting
                               ? null
                               : () {
@@ -191,7 +207,9 @@ class _ImportFromURLListPageState extends State<ImportFromURLListPage> {
                                 )
                               : Text(tr('import')),
                         ),
-                        ConnectedCard(
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: HybridSurface.isActive(context) ? 16 : 0),
+                          child: ConnectedCard(
                           isFirst: true,
                           isLast: true,
                           padding: AppPaddings.cardInner,
@@ -204,7 +222,7 @@ class _ImportFromURLListPageState extends State<ImportFromURLListPage> {
                                   ).colorScheme.onSurfaceVariant,
                                 ),
                           ),
-                        ),
+                        )),
                       ],
                     ),
                   ),
@@ -245,7 +263,10 @@ class ImportExportTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final isTV = context.watch<SettingsProvider>().isTV;
+    return HybridSurface(
+      enabled: !isTV,
+      child: Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: CustomScrollView(
         slivers: [
@@ -253,16 +274,16 @@ class ImportExportTab extends StatelessWidget {
             title: tr('importExport'),
             automaticallyImplyLeading: false,
           ),
-          const SliverPadding(
-            padding: AppPaddings.page,
-            sliver: SliverToBoxAdapter(child: ImportExportContent()),
+          SliverPadding(
+            padding: isTV ? AppPaddings.page : EdgeInsets.zero,
+            sliver: const SliverToBoxAdapter(child: ImportExportContent()),
           ),
           SliverToBoxAdapter(
             child: SizedBox(height: MediaQuery.of(context).padding.bottom),
           ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -293,6 +314,7 @@ class _ImportSectionState extends State<ImportSection> {
       children: [
         if (importInProgress) const LinearProgressIndicator(),
         ConnectedCard(
+          flattenInHybrid: true,
           isFirst: true,
           isLast: true,
           child: ActionListTile(
@@ -303,6 +325,7 @@ class _ImportSectionState extends State<ImportSection> {
         ),
         if (context.read<SettingsProvider>().isTV && _downloadsSupported)
           ConnectedCard(
+            flattenInHybrid: true,
             isFirst: true,
             isLast: true,
             child: ActionListTile(
@@ -314,6 +337,7 @@ class _ImportSectionState extends State<ImportSection> {
             ),
           ),
         Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacings.xxs,
           children: () {
             final tiles = <Widget>[
@@ -328,7 +352,7 @@ class _ImportSectionState extends State<ImportSection> {
                           traversalEdgeBehavior: traversalEdgeBehaviorFor(
                             context,
                           ),
-                          builder: (_) => const ImportFromURLListPage(),
+                          builder: (_) => HybridSurface.wrapRoute(context, const ImportFromURLListPage()),
                         ),
                       ),
               ),
@@ -345,6 +369,7 @@ class _ImportSectionState extends State<ImportSection> {
             return <Widget>[
               for (var i = 0; i < tiles.length; i++)
                 ConnectedCard(
+                  flattenInHybrid: true,
                   isFirst: i == 0,
                   isLast: i == tiles.length - 1,
                   child: tiles[i],
@@ -679,6 +704,7 @@ class _ExportSectionState extends State<ExportSection> {
         final items = <Widget>[
           if (exportInProgress) const LinearProgressIndicator(),
           ConnectedCard(
+            flattenInHybrid: true,
             isFirst: true,
             isLast: false,
             child: ActionListTile(
@@ -698,6 +724,7 @@ class _ExportSectionState extends State<ExportSection> {
           ),
           if (settingsProvider.isTV && _downloadsSupported)
             ConnectedCard(
+              flattenInHybrid: true,
               isFirst: false,
               isLast: false,
               child: ActionListTile(
@@ -718,6 +745,7 @@ class _ExportSectionState extends State<ExportSection> {
               ),
             ),
           ConnectedCard(
+            flattenInHybrid: true,
             isFirst: false,
             isLast: snapshot.data == null,
             child: ActionListTile(
@@ -732,6 +760,7 @@ class _ExportSectionState extends State<ExportSection> {
         if (snapshot.data != null) {
           items.addAll([
             ConnectedCard(
+              flattenInHybrid: true,
               isFirst: false,
               isLast: false,
               child: ToggleTile(
@@ -767,6 +796,7 @@ class _ExportSectionState extends State<ExportSection> {
               }(),
             ),
             ConnectedCard(
+              flattenInHybrid: true,
               isFirst: false,
               isLast: false,
               child: ToggleTile(
@@ -777,6 +807,8 @@ class _ExportSectionState extends State<ExportSection> {
               ),
             ),
             ConnectedCard(
+              flattenInHybrid: true,
+              hybridPadding: AppPaddings.rowHorizontal,
               isFirst: false,
               isLast: true,
               child: TvDropdownMenu<String>(

@@ -36,7 +36,7 @@ class UpdateHealthPage extends StatelessWidget {
         slivers: [
           CustomAppBar(title: tr('updateHealth')),
           SliverPadding(
-            padding: AppPaddings.page,
+            padding: HybridSurface.isActive(context) ? EdgeInsets.zero : AppPaddings.page,
             sliver: SliverToBoxAdapter(
               child: TvInitialFocus(
                 child: _buildDetectionSettings(settingsProvider),
@@ -232,6 +232,7 @@ class UpdateHealthPage extends StatelessWidget {
     final reasons = evaluateUpdateHealthReasons(app, config);
     final metrics = AppTileMetrics(settingsProvider.appListDensity);
     return AppListRowCard(
+      flattenInHybrid: true,
       child: ListTile(
         visualDensity: metrics.visualDensity,
         minVerticalPadding: metrics.minVerticalPadding,
@@ -292,6 +293,7 @@ class UpdateHealthPage extends StatelessWidget {
   ) {
     final metrics = AppTileMetrics(settingsProvider.appListDensity);
     return AppListRowCard(
+      flattenInHybrid: true,
       child: ListTile(
         visualDensity: metrics.visualDensity,
         minVerticalPadding: metrics.minVerticalPadding,

@@ -25,6 +25,7 @@ class CertificateHashText extends StatelessWidget {
   final String hash;
   final TextAlign? textAlign;
   final TextStyle? style;
+  final double horizontalPadding;
 
   const CertificateHashText({
     super.key,
@@ -32,6 +33,7 @@ class CertificateHashText extends StatelessWidget {
     required this.hash,
     this.textAlign,
     this.style,
+    this.horizontalPadding = 0,
   });
 
   @override
@@ -50,7 +52,7 @@ class CertificateHashText extends StatelessWidget {
           copyToClipboard(context, hash);
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 2),
           child: Text(
             hash,
             textAlign: textAlign,
@@ -68,6 +70,7 @@ class AppHeaderCard extends StatelessWidget {
   final String author;
   final VoidCallback? onOpen;
   final bool isTV;
+  final bool hybrid;
 
   const AppHeaderCard({
     super.key,
@@ -76,12 +79,42 @@ class AppHeaderCard extends StatelessWidget {
     required this.author,
     this.onOpen,
     this.isTV = false,
+    this.hybrid = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    if (hybrid) {
+      return Padding(
+        padding: AppPaddings.cardInner,
+        child: Row(
+          children: [
+            icon,
+            const SizedBox(width: AppSpacings.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 2),
+                  Text(tr('byX', args: [author]), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            if (onOpen != null) ...[
+              const SizedBox(width: AppSpacings.md),
+              TextButton.icon(
+                onPressed: onOpen,
+                icon: const Icon(Icons.play_arrow, size: 18),
+                label: Text(tr('open')),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     final content = Padding(
       padding: AppPaddings.cardInner,
       child: Row(

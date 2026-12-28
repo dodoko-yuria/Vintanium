@@ -7,6 +7,7 @@ import 'package:obtainium/custom_errors.dart';
 import 'package:obtainium/models/version_plan.dart';
 import 'package:obtainium/providers/apps_provider.dart';
 import 'package:obtainium/providers/source_provider.dart';
+import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/utils/nav_helper.dart';
 import 'package:provider/provider.dart';
 
@@ -44,7 +45,10 @@ Future<Map<String, dynamic>?> showAdditionalOptionsPage(
   AppSource? source,
   AppInMemory? app, {
   String? scrollToSection,
+  bool hybrid = false,
 }) {
+  final useHybrid = !context.read<SettingsProvider>().isTV &&
+      (hybrid || HybridSurface.isActive(context));
   final initialValues = <String, dynamic>{};
   if (app != null) {
     initialValues.addAll(app.app.additionalSettings);
@@ -69,7 +73,9 @@ Future<Map<String, dynamic>?> showAdditionalOptionsPage(
   return Navigator.of(context).push<Map<String, dynamic>>(
     MaterialPageRoute(
       traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
-      builder: (ctx) => PopScope<Map<String, dynamic>>(
+      builder: (ctx) => HybridSurface(
+        enabled: useHybrid,
+        child: PopScope<Map<String, dynamic>>(
         // Leaving the page saves the settings, so there is no Continue button.
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
@@ -89,7 +95,7 @@ Future<Map<String, dynamic>?> showAdditionalOptionsPage(
           scrollToSection: scrollToSection,
           onValuesChanged: (v) => values = v,
         ),
-      ),
+      )),
     ),
   );
 }
@@ -311,9 +317,9 @@ class _AdditionalOptionsPageState extends State<_AdditionalOptionsPage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                16,
+                HybridSurface.isActive(context) ? 0 : 16,
                 0,
-                16,
+                HybridSurface.isActive(context) ? 0 : 16,
                 MediaQuery.of(context).padding.bottom,
               ),
               child: Column(

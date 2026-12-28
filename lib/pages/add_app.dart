@@ -737,7 +737,8 @@ class AddAppPageState extends State<AddAppPage> {
       }
     }
     return GeneratedForm(
-      tileMode: true,
+      tileMode: settingsProvider.isTV,
+      classic: !settingsProvider.isTV,
       key: Key(
         '${s.name}-${s.hostChanged.toString()}-${s.hostIdenticalDespiteAnyChange.toString()}',
       ),
@@ -767,30 +768,25 @@ class AddAppPageState extends State<AddAppPage> {
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SizedBox(height: AppSpacings.xl),
+      SizedBox(height: settingsProvider.isTV ? AppSpacings.xl : 16),
       Text(
         tr('additionalOptsFor', args: [pickedSource?.name ?? tr('source')]),
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: Theme.of(context).colorScheme.primary,
-          fontWeight: FontWeight.w600,
-        ),
+        style: settingsProvider.isTV
+            ? Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              )
+            : TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
       ),
+      if (!settingsProvider.isTV) const SizedBox(height: 16),
       _buildSourceSpecificForm(settingsProvider),
       const SizedBox(height: AppSpacings.md),
-      CardTile(
-        padding: const EdgeInsets.all(AppSpacings.md),
-        child: CategorySelector(
-          selected: pickedCategories.toSet(),
-          alignment: WrapAlignment.start,
-          onChanged: (categories) {
-            pickedCategories = categories.toList();
-          },
-        ),
-      ),
+      _buildCategorySelector(settingsProvider),
       if (pickedSource?.appIdInferIsOptional == true) ...[
         const SizedBox(height: 12),
         GeneratedForm(
-          tileMode: true,
+          tileMode: settingsProvider.isTV,
+      classic: !settingsProvider.isTV,
           key: const Key('inferAppIdIfOptional'),
           items: [
             [
@@ -813,7 +809,8 @@ class AddAppPageState extends State<AddAppPage> {
       if (pickedSource?.enforceTrackOnly == true) ...[
         const SizedBox(height: 12),
         GeneratedForm(
-          tileMode: true,
+          tileMode: settingsProvider.isTV,
+      classic: !settingsProvider.isTV,
           key: Key(
             '${pickedSource?.name}-${pickedSource?.hostChanged.toString()}-${pickedSource?.hostIdenticalDespiteAnyChange.toString()}-appId',
           ),
@@ -852,32 +849,66 @@ class AddAppPageState extends State<AddAppPage> {
     ],
   );
 
+  Widget _buildCategorySelector(SettingsProvider settingsProvider) {
+    final selector = CategorySelector(
+      selected: pickedCategories.toSet(),
+      alignment: WrapAlignment.start,
+      onChanged: (categories) {
+        pickedCategories = categories.toList();
+      },
+    );
+    return settingsProvider.isTV
+        ? CardTile(padding: const EdgeInsets.all(AppSpacings.md), child: selector)
+        : selector;
+  }
+
   Widget _getSourcesListWidget(BuildContext context) => Padding(
     padding: EdgeInsets.only(
       left: 16,
       right: 16,
-      top: MediaQuery.of(context).padding.top,
-      bottom: MediaQuery.of(context).padding.bottom,
+      top: settingsProvider.isTV ? MediaQuery.of(context).padding.top : 16,
+      bottom: 16 + MediaQuery.of(context).padding.bottom,
     ),
     child: Wrap(
       direction: Axis.horizontal,
       alignment: WrapAlignment.spaceBetween,
       spacing: AppSpacings.md,
       children: [
-        ActionChip(
-          onPressed: () {
-            openSourcesListDialog(context);
-          },
-          avatar: const Icon(Icons.dynamic_feed_outlined, size: 18),
-          label: Text(tr('supportedSources')),
-        ),
-        ActionChip(
-          avatar: const Icon(Icons.public, size: 18),
-          label: Text(tr('crowdsourcedConfigsShort')),
-          onPressed: () {
-            openCrowdsourcedConfigs();
-          },
-        ),
+        if (settingsProvider.isTV) ...[
+          ActionChip(
+            onPressed: () => openSourcesListDialog(context),
+            avatar: const Icon(Icons.dynamic_feed_outlined, size: 18),
+            label: Text(tr('supportedSources')),
+          ),
+          ActionChip(
+            avatar: const Icon(Icons.public, size: 18),
+            label: Text(tr('crowdsourcedConfigsShort')),
+            onPressed: openCrowdsourcedConfigs,
+          ),
+        ] else ...[
+          InkWell(
+            onTap: () => openSourcesListDialog(context),
+            child: Text(
+              tr('supportedSources'),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                decoration: TextDecoration.underline,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: openCrowdsourcedConfigs,
+            child: Text(
+              tr('crowdsourcedConfigsShort'),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                decoration: TextDecoration.underline,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        ],
       ],
     ),
   );
@@ -893,18 +924,20 @@ class AddAppPageState extends State<AddAppPage> {
           ? _getSourcesListWidget(context)
           : null,
       body: CustomScrollView(
+        shrinkWrap: !settingsProvider.isTV,
         slivers: <Widget>[
           CustomAppBar(
             title: tr('addApp'),
+            classic: !settingsProvider.isTV,
             automaticallyImplyLeading: widget.onAppAdded == null,
           ),
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 16,
-                0,
+                settingsProvider.isTV ? 0 : 16,
                 16,
-                MediaQuery.of(context).padding.bottom,
+                settingsProvider.isTV ? MediaQuery.of(context).padding.bottom : 16,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -912,11 +945,11 @@ class AddAppPageState extends State<AddAppPage> {
                 children: [
                   _buildUrlRow(context, settingsProvider, doingSomething),
                   if (pickedSource != null) ...[
-                    const SizedBox(height: 13),
+                    SizedBox(height: settingsProvider.isTV ? 13 : 16),
                     _buildSourceOverrideField(context),
                   ],
                   if (shouldShowSearchBar) ...[
-                    const SizedBox(height: 13),
+                    SizedBox(height: settingsProvider.isTV ? 13 : 16),
                     _buildSearchRow(doingSomething),
                   ],
                   if (pickedSource != null) _buildSourceNoteCard(context),
@@ -957,7 +990,8 @@ class AddAppPageState extends State<AddAppPage> {
     );
     final form = GeneratedForm(
       key: Key('url-$urlInputKey'),
-      tileMode: true,
+      tileMode: settingsProvider.isTV,
+      classic: !settingsProvider.isTV,
       autofocusFirstTextField: settingsProvider.isTV,
       items: [
         [
@@ -966,12 +1000,7 @@ class AddAppPageState extends State<AddAppPage> {
             label: tr('appSourceURL'),
             value: userInput,
             required: false,
-            suffixIcon: settingsProvider.isTV
-                ? null
-                : Padding(
-                    padding: const EdgeInsets.only(right: AppSpacings.sm),
-                    child: addAction,
-                  ),
+
             additionalValidators: [
               (value) {
                 if (value == null || value.trim().isEmpty) {
@@ -998,7 +1027,25 @@ class AddAppPageState extends State<AddAppPage> {
         changeUserInput(values['appSourceURL']!, valid, isBuilding);
       },
     );
-    if (!settingsProvider.isTV) return form;
+    if (!settingsProvider.isTV) {
+      return Row(
+        children: [
+          Expanded(child: form),
+          const SizedBox(width: 16),
+          gettingAppInfo
+              ? const CircularProgressIndicator()
+              : ElevatedButton(
+                  onPressed: canAdd
+                      ? () {
+                          settingsProvider.selectionClick();
+                          addApp(context);
+                        }
+                      : null,
+                  child: Text(tr('add')),
+                ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(child: form),
@@ -1013,7 +1060,8 @@ class AddAppPageState extends State<AddAppPage> {
 
   Widget _buildSourceOverrideField(BuildContext context) {
     return GeneratedForm(
-      tileMode: true,
+      tileMode: settingsProvider.isTV,
+      classic: !settingsProvider.isTV,
       items: [
         [
           GeneratedFormDropdown(
@@ -1052,19 +1100,15 @@ class AddAppPageState extends State<AddAppPage> {
       onPressed: doingSomething ? null : () => runSearch(context),
     );
     final form = GeneratedForm(
-      tileMode: true,
+      tileMode: settingsProvider.isTV,
+      classic: !settingsProvider.isTV,
       items: [
         [
           GeneratedFormTextField(
             'searchSomeSources',
             label: tr('searchSomeSourcesLabel'),
             required: false,
-            suffixIcon: isTV
-                ? null
-                : Padding(
-                    padding: const EdgeInsets.only(right: AppSpacings.sm),
-                    child: searchAction,
-                  ),
+
           ),
         ],
       ],
@@ -1076,7 +1120,22 @@ class AddAppPageState extends State<AddAppPage> {
         }
       },
     );
-    if (!isTV) return form;
+    if (!isTV) {
+      return Row(
+        children: [
+          Expanded(child: form),
+          const SizedBox(width: 16),
+          searching
+              ? const CircularProgressIndicator()
+              : ElevatedButton(
+                  onPressed: searchQuery.isEmpty || doingSomething
+                      ? null
+                      : () => runSearch(context),
+                  child: Text(tr('search')),
+                ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(child: form),
@@ -1094,6 +1153,12 @@ class AddAppPageState extends State<AddAppPage> {
       future: _sourceNoteFuture,
       builder: (ctx, val) {
         if (val.data != null && val.data!.isNotEmpty) {
+          if (!settingsProvider.isTV) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(val.data!, style: Theme.of(context).textTheme.bodySmall),
+            );
+          }
           return Padding(
             padding: const EdgeInsets.fromLTRB(0, 16, 0, 0),
             child: ConnectedCard(

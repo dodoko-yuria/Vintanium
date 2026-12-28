@@ -271,6 +271,8 @@ class _SettingsPageState extends State<SettingsPage> {
   );
 
   Widget _fieldTile(BuildContext context, Widget field) => ConnectedCard(
+    flattenInHybrid: true,
+    hybridPadding: AppPaddings.rowHorizontal,
     color: Theme.of(context).colorScheme.surfaceContainerHighest,
     child: field,
   );
@@ -295,7 +297,9 @@ class _SettingsPageState extends State<SettingsPage> {
         settingsProvider.updateInterval > 0 &&
         (sdk >= 30 || settingsProvider.useShizuku);
 
-    return Scaffold(
+    return HybridSurface(
+      enabled: !settingsProvider.isTV,
+      child: Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: CustomScrollView(
         slivers: <Widget>[
@@ -304,7 +308,7 @@ class _SettingsPageState extends State<SettingsPage> {
             automaticallyImplyLeading: !widget.isTabRoot,
           ),
           SliverPadding(
-            padding: AppPaddings.page,
+            padding: settingsProvider.isTV ? AppPaddings.page : EdgeInsets.zero,
             sliver: SliverToBoxAdapter(
               child: settingsProvider.prefs == null
                   ? const Padding(
@@ -319,7 +323,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildLandingList(BuildContext context, int sdk, bool showBgSection) {
@@ -385,7 +389,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: updateHealthAppCount > 0
                       ? plural('apps', updateHealthAppCount)
                       : null,
-                  onTap: () => NavHelper.pushUpdateHealthPage(context),
+                  onTap: () => NavHelper.pushUpdateHealthPage(context, hybrid: !settingsProvider.isTV),
                 ),
                 if (hasSourceSpecificSettings)
                   _settingsRow(
@@ -451,7 +455,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       if (logs.isEmpty) {
                         showMessage(ObtainiumError(tr('noLogs')), context);
                       } else {
-                        NavHelper.pushLogsPage(context);
+                        NavHelper.pushLogsPage(context, hybrid: !settingsProvider.isTV);
                       }
                     });
                   },
@@ -519,6 +523,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final cs = Theme.of(context).colorScheme;
     return CardTile(
       padding: EdgeInsets.zero,
+      flattenInHybrid: true,
       child: TvFocusRing(
         borderRadius: AppRadii.small,
         shape: RoundedSuperellipseBorder(
@@ -556,13 +561,15 @@ class _SettingsPageState extends State<SettingsPage> {
       MaterialPageRoute(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
         builder: (_) => Consumer<SettingsProvider>(
-          builder: (ctx, sp, _) => Scaffold(
+          builder: (ctx, sp, _) => HybridSurface(
+            enabled: !sp.isTV,
+            child: Scaffold(
             backgroundColor: Theme.of(context).colorScheme.surface,
             body: CustomScrollView(
               slivers: [
                 CustomAppBar(title: title),
                 SliverPadding(
-                  padding: AppPaddings.page,
+                  padding: sp.isTV ? AppPaddings.page : EdgeInsets.zero,
                   sliver: SliverToBoxAdapter(
                     child: TvInitialFocus(child: childBuilder(ctx)),
                   ),
@@ -572,7 +579,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
             ),
-          ),
+          )),
         ),
       ),
     );
@@ -659,10 +666,17 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           CardTile(
+            flattenInHybrid: true,
+            hybridPadding: const EdgeInsets.symmetric(vertical: 16),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.tonal(
+                style: settingsProvider.isTV ? null : FilledButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  disabledBackgroundColor: Colors.transparent,
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                ),
                 onPressed: _isRunningBgCheck ? null : _triggerManualBgCheck,
                 child: _isRunningBgCheck
                     ? const SizedBox(
@@ -687,7 +701,10 @@ class _SettingsPageState extends State<SettingsPage> {
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
             traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
-            builder: (_) => const CertificatePinningPage(),
+            builder: (_) => HybridSurface(
+              enabled: !settingsProvider.isTV,
+              child: const CertificatePinningPage(),
+            ),
           ),
         ),
       ),
@@ -914,7 +931,7 @@ class _SettingsPageState extends State<SettingsPage> {
               settingsProvider.shizukuPretendToBeGooglePlay = value,
         ),
       if (settingsProvider.installerMode == InstallerMode.external.name)
-        const CardTile(child: _ExternalInstallerTile()),
+        const CardTile(flattenInHybrid: true, child: _ExternalInstallerTile()),
       _fieldTile(
         context,
         Column(
@@ -966,6 +983,13 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Future<void> _pickThemeColour(SettingsProvider settingsProvider) async {
+    final colorBeforeDialog = settingsProvider.themeColor;
+    if (!(await showColorPickerDialog(settingsProvider, obtainiumThemeColor.toSwatch()))) {
+      handleColorPickerCancel(colorBeforeDialog, settingsProvider);
+    }
+  }
+
   Widget _buildAppearanceSection(BuildContext context) {
     final settingsProvider = context.read<SettingsProvider>();
     final sdk = androidSdkInt ?? 0;
@@ -998,6 +1022,7 @@ class _SettingsPageState extends State<SettingsPage> {
       },
     );
     final orderControl = CardTile(
+      flattenInHybrid: true,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1031,6 +1056,7 @@ class _SettingsPageState extends State<SettingsPage> {
       SectionHeader(tr('theme'), padding: _settingsSectionPadding),
       // Theme segmented button wrapped in CardTile so shapeCardTiles finds it.
       CardTile(
+        flattenInHybrid: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1079,8 +1105,11 @@ class _SettingsPageState extends State<SettingsPage> {
           settingsProvider.colourSchemeMode != ColourSchemeMode.monochrome)
         // Colour picker as CardTile so shapeCardTiles finds it.
         CardTile(
+          flattenInHybrid: true,
+          hybridPadding: EdgeInsets.zero,
           child: ListTile(
-            contentPadding: EdgeInsets.zero,
+            contentPadding: settingsProvider.isTV ? EdgeInsets.zero : AppPaddings.rowHorizontal,
+            onTap: settingsProvider.isTV ? null : () => _pickThemeColour(settingsProvider),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(connectedTileBigRadius),
             ),
@@ -1098,16 +1127,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 color: settingsProvider.themeColor,
                 onSelectFocus: false,
                 onSelect: () async {
-                  final colorBeforeDialog = settingsProvider.themeColor;
-                  if (!(await showColorPickerDialog(
-                    settingsProvider,
-                    obtainiumThemeColor.toSwatch(),
-                  ))) {
-                    handleColorPickerCancel(
-                      colorBeforeDialog,
-                      settingsProvider,
-                    );
-                  }
+                  await _pickThemeColour(settingsProvider);
                 },
               ),
             ),
@@ -1295,7 +1315,9 @@ class _SettingsPageState extends State<SettingsPage> {
             settingsProvider.removeDialogUninstallDefault = value,
       ),
       const CardTile(
+        flattenInHybrid: true,
         padding: EdgeInsets.all(AppSpacings.md),
+        hybridPadding: EdgeInsets.zero,
         child: CategoryManager(),
       ),
     ];

@@ -251,10 +251,19 @@ class _AppIconWidgetState extends State<AppIconWidget> {
 class AppListRowCard extends StatelessWidget {
   final Widget child;
 
-  const AppListRowCard({super.key, required this.child});
+  final bool flattenInHybrid;
+
+  const AppListRowCard({
+    super.key,
+    required this.child,
+    this.flattenInHybrid = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    if (flattenInHybrid && HybridSurface.of(context)) {
+      return Material(type: MaterialType.transparency, child: child);
+    }
     return Padding(
       padding: AppPaddings.listOuter,
       child: Card(clipBehavior: Clip.antiAlias, child: child),

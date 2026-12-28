@@ -169,8 +169,8 @@ class _LogsPageState extends State<LogsPage> {
     final hasLogs = _logs.isNotEmpty;
     final isTV = context.read<SettingsProvider>().isTV;
     return Material(
-      elevation: 3,
-      color: cs.surfaceContainer,
+      elevation: HybridSurface.isActive(context) ? 0 : 3,
+      color: HybridSurface.isActive(context) ? Colors.transparent : cs.surfaceContainer,
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
       child: Padding(

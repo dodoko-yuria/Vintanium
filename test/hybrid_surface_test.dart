@@ -1,0 +1,75 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obtainium/components/ui_widgets.dart';
+import 'package:obtainium/providers/settings_provider.dart';
+import 'package:provider/provider.dart';
+
+void main() {
+    testWidgets('only opted-in cards lose their background in hybrid mode', (tester) async {
+        await tester.pumpWidget(
+            MaterialApp(
+                home: Scaffold(
+                    body: HybridSurface(
+                        enabled: true,
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: const [
+                                CardTile(flattenInHybrid: true, child: Text('Action')),
+                                CardTile(child: Text('Field')),
+                            ],
+                        ),
+                    ),
+                ),
+            ),
+        );
+
+        final cards = find.byType(CardTile);
+        expect(find.descendant(of: cards.at(0), matching: find.byType(ClipPath)), findsNothing);
+        expect(find.descendant(of: cards.at(1), matching: find.byType(ClipPath)), findsOneWidget);
+        expect(tester.getSize(cards.at(0)).width, tester.getSize(cards.at(1)).width);
+    });
+
+    testWidgets('hybrid toggle rows respond across their width and respect disabled state', (tester) async {
+        var value = false;
+        await tester.pumpWidget(
+            ChangeNotifierProvider(
+                create: (_) => SettingsProvider(),
+                child: MaterialApp(
+                    home: Scaffold(
+                        body: HybridSurface(
+                            enabled: true,
+                            child: StatefulBuilder(
+                                builder: (context, setState) => Column(
+                                    children: [
+                                        CardTile(
+                                            flattenInHybrid: true,
+                                            padding: EdgeInsets.zero,
+                                            child: ToggleTile(
+                                                label: 'Enabled row',
+                                                value: value,
+                                                onChanged: (next) => setState(() => value = next),
+                                            ),
+                                        ),
+                                        const CardTile(
+                                            flattenInHybrid: true,
+                                            padding: EdgeInsets.zero,
+                                            child: ToggleTile(label: 'Disabled row', value: false, onChanged: null),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        );
+
+        await tester.tap(find.text('Enabled row'));
+        await tester.pump();
+        expect(value, isTrue);
+        final disabled = tester.widget<ListTile>(
+            find.ancestor(of: find.text('Disabled row'), matching: find.byType(ListTile)),
+        );
+        expect(disabled.onTap, isNull);
+    });
+}

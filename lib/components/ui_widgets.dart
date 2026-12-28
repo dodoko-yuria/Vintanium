@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:obtainium/theme.dart';
+import 'package:obtainium/components/hybrid_surface.dart';
 import 'package:obtainium/components/generated_form_renderer.dart';
 import 'package:obtainium/custom_errors.dart';
 import 'package:obtainium/core/logging/app_logger.dart';
@@ -11,6 +12,8 @@ import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/utils/color_utils.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+
+export 'hybrid_surface.dart';
 
 Future<void> copyToClipboard(BuildContext context, String text) async {
   await Clipboard.setData(ClipboardData(text: text));
@@ -570,6 +573,9 @@ class ConnectedCard extends StatelessWidget {
   final bool isLast;
   final Color? color;
   final EdgeInsetsGeometry? padding;
+  final bool flattenInHybrid;
+  final bool transparent;
+  final EdgeInsetsGeometry? hybridPadding;
 
   const ConnectedCard({
     super.key,
@@ -578,11 +584,17 @@ class ConnectedCard extends StatelessWidget {
     this.isLast = true,
     this.color,
     this.padding = EdgeInsets.zero,
+    this.flattenInHybrid = false,
+    this.transparent = false,
+    this.hybridPadding,
   });
 
   @override
   Widget build(BuildContext context) {
     return CardTile(
+      transparent: transparent,
+      flattenInHybrid: flattenInHybrid,
+      hybridPadding: hybridPadding,
       color: color,
       padding: padding ?? EdgeInsets.zero,
       borderRadius: positionalTileRadius(isFirst: isFirst, isLast: isLast),
@@ -595,12 +607,14 @@ class LinkText extends StatelessWidget {
   final String text;
   final String url;
   final TextStyle? style;
+  final EdgeInsetsGeometry? padding;
 
   const LinkText({
     super.key,
     required this.text,
     required this.url,
     this.style,
+    this.padding,
   });
 
   @override
@@ -614,10 +628,13 @@ class LinkText extends StatelessWidget {
           onTap: () => unawaited(
             launchUrlString(url, mode: LaunchMode.externalApplication),
           ),
-          child: Text(
-            text,
-            style: (style ?? const TextStyle()).copyWith(
-              decoration: TextDecoration.underline,
+          child: Padding(
+            padding: padding ?? EdgeInsets.zero,
+            child: Text(
+              text,
+              style: (style ?? const TextStyle()).copyWith(
+                decoration: TextDecoration.underline,
+              ),
             ),
           ),
         ),
@@ -675,14 +692,33 @@ class CustomAppBar extends StatelessWidget {
     required this.title,
     this.actions,
     this.automaticallyImplyLeading = true,
+    this.classic = false,
   });
 
   final String title;
+  final bool classic;
   final List<Widget>? actions;
   final bool automaticallyImplyLeading;
 
   @override
   Widget build(BuildContext context) {
+    if (classic) {
+      return SliverAppBar(
+        pinned: true,
+        automaticallyImplyLeading: automaticallyImplyLeading,
+        expandedHeight: 100,
+        actions: actions,
+        flexibleSpace: FlexibleSpaceBar(
+          titlePadding: EdgeInsetsDirectional.fromSTEB(
+            automaticallyImplyLeading && Navigator.of(context).canPop() ? 72 : 20,
+            0, 20, 16,
+          ),
+          title: Text(title, style: TextStyle(
+            color: Theme.of(context).textTheme.bodyMedium!.color,
+          )),
+        ),
+      );
+    }
     return SliverAppBar(
       pinned: true,
       automaticallyImplyLeading: automaticallyImplyLeading,
@@ -934,6 +970,9 @@ Widget _wrapChildWithRadius(Widget w, BorderRadius radius) {
       padding: w.padding,
       borderRadius: radius,
       color: w.color,
+      flattenInHybrid: w.flattenInHybrid,
+      transparent: w.transparent,
+      hybridPadding: w.hybridPadding,
       child: w.child,
     );
   }
@@ -945,6 +984,7 @@ Widget _wrapChildWithRadius(Widget w, BorderRadius radius) {
       key: w.key,
       isFirst: isFirst,
       isLast: isLast,
+      flattenInHybrid: true,
       child: w,
     );
   }
@@ -958,6 +998,9 @@ Widget _wrapChildWithRadius(Widget w, BorderRadius radius) {
       isLast: isLast,
       color: w.color,
       padding: w.padding,
+      flattenInHybrid: w.flattenInHybrid,
+      transparent: w.transparent,
+      hybridPadding: w.hybridPadding,
       child: w.child,
     );
   }
@@ -989,6 +1032,9 @@ class CardTile extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final BorderRadius? borderRadius;
   final Color? color;
+  final bool flattenInHybrid;
+  final bool transparent;
+  final EdgeInsetsGeometry? hybridPadding;
 
   const CardTile({
     super.key,
@@ -999,10 +1045,19 @@ class CardTile extends StatelessWidget {
     ),
     this.borderRadius,
     this.color,
+    this.flattenInHybrid = false,
+    this.transparent = false,
+    this.hybridPadding,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (transparent || (flattenInHybrid && HybridSurface.of(context))) {
+      return Material(
+        type: MaterialType.transparency,
+        child: Padding(padding: hybridPadding ?? padding, child: child),
+      );
+    }
     final effectiveRadius =
         borderRadius ?? BorderRadius.circular(connectedTileBigRadius);
     final shape = RoundedSuperellipseBorder(borderRadius: effectiveRadius);
@@ -1029,8 +1084,12 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolved = padding.resolve(Directionality.of(context));
+    final effective = HybridSurface.of(context) && resolved.horizontal == 0
+        ? resolved.copyWith(left: AppSpacings.lg, right: AppSpacings.lg)
+        : padding;
     return Padding(
-      padding: padding,
+      padding: effective,
       child: Text(label, style: sectionHeaderTextStyle(context)),
     );
   }
@@ -1060,6 +1119,9 @@ class ToggleTile extends StatelessWidget {
     return TvFocusRing(
       shape: tileShape,
       child: ListTile(
+        onTap: HybridSurface.of(context) && onChanged != null
+            ? () => onChanged!(!value)
+            : null,
         contentPadding: noPadding ? EdgeInsets.zero : AppPaddings.rowHorizontal,
         title: Text(label),
         subtitle: subtitle,

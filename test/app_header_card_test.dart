@@ -51,6 +51,26 @@ void main() {
     expect(opened, 2);
   });
 
+  testWidgets('the hybrid header opens only through its action', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      _wrap(
+        AppHeaderCard(
+          icon: const SizedBox(width: 56, height: 56),
+          name: 'Obtainium',
+          author: 'ImranR98',
+          hybrid: true,
+          onOpen: () => opened++,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Obtainium'));
+    expect(opened, 0);
+    await tester.tap(find.text('Open'));
+    expect(opened, 1);
+  });
+
   testWidgets('the header card is inert when the app is not installed', (
     tester,
   ) async {

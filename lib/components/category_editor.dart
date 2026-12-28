@@ -493,6 +493,41 @@ class _CategorySelectorState extends State<CategorySelector> {
       );
     }
 
+    if (HybridSurface.of(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final name in names)
+            ListTile(
+              contentPadding: AppPaddings.rowHorizontal,
+              leading: CircleAvatar(
+                backgroundColor: Color(categories[name] ?? kDefaultCategoryColor),
+                radius: 7,
+              ),
+              title: Text(name),
+              selected: _selected.contains(name),
+              trailing: _selected.contains(name) ? const Icon(Icons.check) : null,
+              onTap: () => _toggle(name, !_selected.contains(name)),
+              onLongPress: () => _edit(name),
+            ),
+          if (widget.allowCreate)
+            ListTile(
+              contentPadding: AppPaddings.rowHorizontal,
+              leading: const Icon(Icons.add),
+              title: Text(tr('newCategory')),
+              onTap: _create,
+            ),
+          if (widget.onManage != null)
+            ListTile(
+              contentPadding: AppPaddings.rowHorizontal,
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(tr('editCategory')),
+              onTap: widget.onManage,
+            ),
+        ],
+      );
+    }
+
     if (names.isEmpty && widget.allowCreate) {
       return Wrap(
         alignment: widget.alignment,
@@ -607,6 +642,35 @@ class CategoryManager extends StatelessWidget {
     );
     final names = categories.keys.toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    if (HybridSurface.of(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (names.isEmpty)
+            Padding(
+              padding: AppPaddings.rowHorizontal,
+              child: Text(tr('noCategories')),
+            ),
+          for (final name in names)
+            ListTile(
+              contentPadding: AppPaddings.rowHorizontal,
+              leading: CircleAvatar(
+                backgroundColor: Color(categories[name]!),
+                radius: 7,
+              ),
+              title: Text(name),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => showCategoryEditor(context, existingName: name),
+            ),
+          ListTile(
+            contentPadding: AppPaddings.rowHorizontal,
+            leading: const Icon(Icons.add),
+            title: Text(tr('newCategory')),
+            onTap: () => showCategoryEditor(context),
+          ),
+        ],
+      );
+    }
     if (names.isEmpty) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,

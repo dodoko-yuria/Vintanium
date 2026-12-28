@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:obtainium/components/hybrid_surface.dart';
 import 'package:obtainium/pages/add_app.dart';
 import 'package:obtainium/pages/app.dart';
 import 'package:obtainium/pages/logs.dart';
@@ -55,20 +56,24 @@ class NavHelper {
     );
   }
 
-  static void pushLogsPage(BuildContext context) {
+  static void pushLogsPage(BuildContext context, {bool hybrid = false}) {
+    final useHybrid = !context.read<SettingsProvider>().isTV &&
+        (hybrid || HybridSurface.isActive(context));
     Navigator.of(context).push(
       MaterialPageRoute(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
-        builder: (_) => const LogsPage(),
+        builder: (_) => HybridSurface(enabled: useHybrid, child: const LogsPage()),
       ),
     );
   }
 
-  static void pushUpdateHealthPage(BuildContext context) {
+  static void pushUpdateHealthPage(BuildContext context, {bool hybrid = false}) {
+    final useHybrid = !context.read<SettingsProvider>().isTV &&
+        (hybrid || HybridSurface.isActive(context));
     Navigator.of(context).push(
       MaterialPageRoute(
         traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
-        builder: (_) => const UpdateHealthPage(),
+        builder: (_) => HybridSurface(enabled: useHybrid, child: const UpdateHealthPage()),
       ),
     );
   }

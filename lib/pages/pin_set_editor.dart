@@ -82,7 +82,7 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
             ],
           ),
           SliverPadding(
-            padding: AppPaddings.page,
+            padding: HybridSurface.isActive(context) ? EdgeInsets.zero : AppPaddings.page,
             sliver: SliverToBoxAdapter(
               child: TvInitialFocus(
                 child: Column(
@@ -91,6 +91,7 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
                     _introCard(context),
                     const SizedBox(height: AppSpacings.lg),
                     ConnectedCard(
+                      padding: HybridSurface.isActive(context) ? AppPaddings.rowHorizontal : EdgeInsets.zero,
                       color: colorScheme.surfaceContainerHighest,
                       child: _tvTextFieldFocus(
                         context,
@@ -127,6 +128,11 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
                     _certificateActions(context),
                     const SizedBox(height: AppSpacings.md),
                     FilledButton.icon(
+                      style: HybridSurface.isActive(context) ? FilledButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        disabledBackgroundColor: Colors.transparent,
+                        foregroundColor: colorScheme.primary,
+                      ) : null,
                       onPressed: _saving ? null : _save,
                       icon: _saving
                           ? const SizedBox(
@@ -144,6 +150,7 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
                         icon: const Icon(Icons.delete_outline),
                         label: Text(tr('deletePinSet')),
                         style: OutlinedButton.styleFrom(
+                          side: HybridSurface.isActive(context) ? BorderSide.none : null,
                           foregroundColor: colorScheme.error,
                         ),
                       ),
@@ -199,6 +206,8 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
           icon: const Icon(Icons.upload_file),
           label: Text(tr('uploadCertificate')),
           style: FilledButton.styleFrom(
+            backgroundColor: HybridSurface.isActive(context) ? Colors.transparent : null,
+            foregroundColor: HybridSurface.isActive(context) ? Theme.of(context).colorScheme.primary : null,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacings.md),
           ),
         ),
@@ -209,6 +218,8 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
           icon: const Icon(Icons.content_paste),
           label: Text(tr('pastePem')),
           style: OutlinedButton.styleFrom(
+            side: HybridSurface.isActive(context) ? BorderSide.none : null,
+            foregroundColor: HybridSurface.isActive(context) ? Theme.of(context).colorScheme.primary : null,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacings.md),
           ),
         ),
@@ -265,6 +276,7 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
                 ),
               ),
               ConnectedCard(
+                flattenInHybrid: true,
                 isFirst: false,
                 isLast: true,
                 color: colorScheme.surfaceContainerLow,
@@ -282,6 +294,7 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
             ],
           ),
         CardTile(
+          flattenInHybrid: true,
           padding: EdgeInsets.zero,
           child: TvFocusRing(
             borderRadius: AppRadii.small,
@@ -306,6 +319,7 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
   Widget _certificateCard(BuildContext context, int index) {
     final certificate = _certificates[index];
     return CardTile(
+      flattenInHybrid: true,
       padding: EdgeInsets.zero,
       child: ListTile(
         contentPadding: AppPaddings.rowHorizontal,
@@ -323,13 +337,13 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
             traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
-            builder: (_) => PinnedCertificateDetailPage(
+            builder: (_) => HybridSurface.wrapRoute(context, PinnedCertificateDetailPage(
               host: _hosts
                   .map((host) => normalizePinHost(host.controller.text))
                   .whereType<String>()
                   .join(', '),
               certificate: certificate,
-            ),
+            )),
           ),
         ),
       ),

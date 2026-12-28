@@ -1,0 +1,60 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obtainium/utils/bulk_update_selection.dart';
+
+void main() {
+    test('defaults to updates when all groups are available', () {
+        final selection = BulkUpdateSelection(
+            updates: List.generate(15, (i) => 'update$i'),
+            installs: List.generate(16, (i) => 'install$i'),
+            tracked: ['tracked'],
+        );
+
+        expect(selection.total, 32);
+        expect(selection.updateDefault, isTrue);
+        expect(selection.installDefault, isFalse);
+        expect(selection.trackedDefault, isFalse);
+    });
+
+    test('defaults to the first available group', () {
+        final installs = BulkUpdateSelection(
+            updates: const [],
+            installs: ['install'],
+            tracked: ['tracked'],
+        );
+        expect(installs.updateDefault, isFalse);
+        expect(installs.installDefault, isTrue);
+        expect(installs.trackedDefault, isFalse);
+
+        final tracked = BulkUpdateSelection(
+            updates: const [],
+            installs: const [],
+            tracked: ['tracked'],
+        );
+        expect(tracked.trackedDefault, isTrue);
+    });
+
+    test('only includes selected groups and removes duplicates', () {
+        final selection = BulkUpdateSelection(
+            updates: ['a', 'a'],
+            installs: ['a', 'b'],
+            tracked: ['b', 'c', 'c'],
+        );
+
+        expect(selection.total, 3);
+        expect(selection.selected({'installs': true, 'trackonlies': true}), {'b', 'c'});
+        expect(selection.selected({'updates': true}), {'a'});
+        expect(selection.selected({}), isEmpty);
+        expect(BulkUpdateSelection.hasSelection({}), isFalse);
+        expect(BulkUpdateSelection.hasSelection({'trackonlies': true}), isTrue);
+    });
+
+    test('empty groups have no default selection', () {
+        final selection = BulkUpdateSelection(
+            updates: const [],
+            installs: const [],
+            tracked: const [],
+        );
+        expect(selection.total, 0);
+        expect(selection.updateDefault || selection.installDefault || selection.trackedDefault, isFalse);
+    });
+}

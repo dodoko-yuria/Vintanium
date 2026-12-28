@@ -30,6 +30,11 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
+const _settingsSectionPadding = EdgeInsets.only(
+  top: AppSpacings.xl,
+  bottom: AppSpacings.sm,
+);
+
 Widget _sliderHeader(BuildContext context, String label, String value) {
   final textTheme = Theme.of(context).textTheme;
   return Row(
@@ -297,12 +302,15 @@ class _SettingsPageState extends State<SettingsPage> {
       enabled: !settingsProvider.isTV,
       child: Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: CustomScrollView(
+      body: SafeArea(
+        top: widget.isTabRoot,
+        bottom: false,
+        left: false,
+        right: false,
+        child: CustomScrollView(
         slivers: <Widget>[
-          CustomAppBar(
-            title: tr('settings'),
-            automaticallyImplyLeading: !widget.isTabRoot,
-          ),
+          if (!widget.isTabRoot)
+            CustomAppBar(title: tr('settings')),
           SliverPadding(
             padding: settingsProvider.isTV ? AppPaddings.page : EdgeInsets.zero,
             sliver: SliverToBoxAdapter(
@@ -326,7 +334,7 @@ class _SettingsPageState extends State<SettingsPage> {
               sliver: SliverToBoxAdapter(child: SizedBox(height: AppSpacings.sm)),
             ),
         ],
-      ),
+      )),
     ));
   }
 
@@ -354,28 +362,30 @@ class _SettingsPageState extends State<SettingsPage> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            SectionHeader(
+              tr('sectionAppOptions'),
+              padding: const EdgeInsets.only(top: AppSpacings.sm),
+            ),
             const SizedBox(height: AppSpacings.sm),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpacings.connectedGap,
               children: shapeCardTiles([
-                if (!widget.isTabRoot)
-                  _settingsRow(
+                _settingsRow(
+                  context,
+                  icon: Icons.import_export,
+                  title: tr('importExport'),
+                  autofocus: settingsProvider.isTV,
+                  onTap: () => _pushPage(
                     context,
-                    icon: Icons.import_export,
                     title: tr('importExport'),
-                    autofocus: settingsProvider.isTV,
-                    onTap: () => _pushPage(
-                      context,
-                      title: tr('importExport'),
-                      childBuilder: (_) => const ImportExportContent(),
-                    ),
+                    childBuilder: (_) => const ImportExportContent(),
                   ),
+                ),
                 _settingsRow(
                   context,
                   icon: Icons.update_outlined,
                   title: tr('updates'),
-                  subtitle: tr('settingsUpdatesDescription'),
                   onTap: () => _pushPage(
                     context,
                     title: tr('updates'),
@@ -388,8 +398,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: Icons.warning_amber_rounded,
                   title: tr('updateHealth'),
                   subtitle: updateHealthAppCount > 0
-                      ? '${tr('settingsHealthDescription')} · ${plural('apps', updateHealthAppCount)}'
-                      : tr('settingsHealthDescription'),
+                      ? plural('apps', updateHealthAppCount)
+                      : null,
                   onTap: () => NavHelper.pushUpdateHealthPage(context, hybrid: !settingsProvider.isTV),
                 ),
                 if (hasSourceSpecificSettings)
@@ -397,7 +407,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     context,
                     icon: Icons.tune_outlined,
                     title: tr('sourceSpecific'),
-                    subtitle: tr('settingsSourcesDescription'),
                     onTap: () => _pushPage(
                       context,
                       title: tr('sourceSpecific'),
@@ -408,7 +417,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   context,
                   icon: Icons.palette_outlined,
                   title: tr('appearance'),
-                  subtitle: tr('settingsAppearanceDescription'),
                   onTap: () => _pushPage(
                     context,
                     title: tr('appearance'),
@@ -422,6 +430,8 @@ class _SettingsPageState extends State<SettingsPage> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            SectionHeader(tr('about'), padding: EdgeInsets.zero),
+            const SizedBox(height: AppSpacings.sm),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpacings.connectedGap,
@@ -438,7 +448,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 _settingsRow(
                   context,
                   icon: Icons.help_outline_rounded,
-                  title: '${tr('wiki')} · Obtainium',
+                  title: tr('wiki'),
                   trailingIcon: Icons.open_in_new,
                   trailingIconSize: 20,
                   onTap: () => _openExternalUrl(
@@ -450,7 +460,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   context,
                   icon: Icons.bug_report_outlined,
                   title: tr('appLogs'),
-                  subtitle: tr('settingsLogsDescription'),
                   onTap: () => NavHelper.pushLogsPage(context, hybrid: !settingsProvider.isTV),
                 ),
               ]),
@@ -478,7 +487,6 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     return GeneratedForm(
       tileMode: true,
-      plainPreferences: true,
       items: allSourceConfigItems.map((e) => [e]).toList(),
       onValueChanges: (values, valid, isBuilding) {
         if (valid && !isBuilding) {
@@ -510,26 +518,39 @@ class _SettingsPageState extends State<SettingsPage> {
     required String title,
     String? subtitle,
     required VoidCallback onTap,
-    IconData? trailingIcon,
+    IconData trailingIcon = Icons.chevron_right,
     double? trailingIconSize,
     bool autofocus = false,
   }) {
-    return PreferenceRow(
-      icon: icon,
-      label: title,
-      subtitle: subtitle == null ? null : Text(subtitle),
-      autofocus: autofocus,
-      trailing: trailingIcon == null
-          ? null
-          : Icon(
-              trailingIcon,
-              size: trailingIconSize,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-      onTap: () {
-        context.read<SettingsProvider>().selectionClick();
-        onTap();
-      },
+    final cs = Theme.of(context).colorScheme;
+    return CardTile(
+      padding: EdgeInsets.zero,
+      flattenInHybrid: true,
+      child: TvFocusRing(
+        borderRadius: AppRadii.small,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(AppRadii.small),
+        ),
+        child: ListTile(
+          autofocus: autofocus,
+          contentPadding: AppPaddings.rowHorizontal,
+          leading: Icon(icon, color: cs.primary),
+          title: Text(title),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          trailing: Icon(
+            trailingIcon,
+            color: cs.onSurfaceVariant,
+            size: trailingIconSize,
+          ),
+          onTap: () {
+            context.read<SettingsProvider>().selectionClick();
+            onTap();
+          },
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(AppRadii.small),
+          ),
+        ),
+      ),
     );
   }
 
@@ -584,7 +605,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final certStoreEnabled =
         settingsProvider.useAndroidCertStore && !certStoreBlocked;
     final children = <Widget>[
-      const SizedBox(height: AppSpacings.sectionGap),
+      SectionHeader(tr('backgroundChecks'), padding: _settingsSectionPadding),
       const CardTile(
         transparent: true,
         flattenInHybrid: true,
@@ -593,8 +614,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       if (showBgSection) ...[
         ToggleTile(
-          plain: true,
-          icon: Icons.install_mobile,
           label: tr('enableBackgroundSilentInstalls'),
           value: settingsProvider.enableBackgroundUpdates,
           onChanged: (value) =>
@@ -684,7 +703,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ],
       ],
-      const SizedBox(height: AppSpacings.sectionGap),
+      SectionHeader(tr('updateChecks'), padding: _settingsSectionPadding),
       _settingsRow(
         context,
         icon: Icons.verified_user_outlined,
@@ -703,8 +722,6 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.verified_user_outlined,
         label: tr('androidCertStore'),
         value: certStoreEnabled,
         onChanged: certStoreBlocked
@@ -732,30 +749,22 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.power_settings_new,
         label: tr('checkOnStart'),
         value: settingsProvider.checkOnStart,
         onChanged: (value) => settingsProvider.checkOnStart = value,
       ),
       if (!settingsProvider.isTV)
         ToggleTile(
-          plain: true,
-          icon: Icons.refresh,
           label: tr('useRefreshButton'),
           value: settingsProvider.useRefreshButton,
           onChanged: (value) => settingsProvider.useRefreshButton = value,
         ),
       ToggleTile(
-        plain: true,
-        icon: Icons.pageview_outlined,
         label: tr('checkUpdateOnDetailPage'),
         value: settingsProvider.checkUpdateOnDetailPage,
         onChanged: (value) => settingsProvider.checkUpdateOnDetailPage = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.add_circle_outline,
         label: tr('allowAddingAppsWithoutCheck'),
         value: settingsProvider.allowAddingAppsWithoutCheck,
         onChanged: (value) =>
@@ -763,22 +772,18 @@ class _SettingsPageState extends State<SettingsPage> {
         helpWidgets: [Text(tr('allowAddingAppsWithoutCheckHelp'))],
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.apps,
         label: tr('onlyCheckInstalledOrTrackOnlyApps'),
         value: settingsProvider.onlyCheckInstalledOrTrackOnlyApps,
         onChanged: (value) =>
             settingsProvider.onlyCheckInstalledOrTrackOnlyApps = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.android,
         label: tr('checkSystemDisabledApps'),
         value: settingsProvider.checkSystemDisabledApps,
         onChanged: (value) => settingsProvider.checkSystemDisabledApps = value,
         helpWidgets: [Text(tr('checkSystemDisabledAppsHelp'))],
       ),
-      const SizedBox(height: AppSpacings.sectionGap),
+      SectionHeader(tr('filteringAndVersions'), padding: _settingsSectionPadding),
       GeneratedForm(
         tileMode: true,
         joinedTiles: false,
@@ -823,38 +828,28 @@ class _SettingsPageState extends State<SettingsPage> {
         },
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.delete_outline,
         label: tr('removeOnExternalUninstall'),
         value: settingsProvider.removeOnExternalUninstall,
         onChanged: (value) =>
             settingsProvider.removeOnExternalUninstall = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.science_outlined,
         label: tr('includePrereleasesByDefault'),
         value: settingsProvider.includePrereleasesByDefault,
         onChanged: (value) =>
             settingsProvider.includePrereleasesByDefault = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.warning_amber_rounded,
         label: tr('showAppDowngradeError'),
         value: settingsProvider.showAppDowngradeError,
         onChanged: (value) => settingsProvider.showAppDowngradeError = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.vertical_align_bottom,
         label: tr('hideDowngrades'),
         value: settingsProvider.hideDowngrades,
         onChanged: (value) => settingsProvider.hideDowngrades = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.done_all,
         label: tr('skipBulkUpdateConfirmation'),
         value: settingsProvider.skipBulkUpdateConfirmation,
         onChanged: (value) =>
@@ -866,17 +861,13 @@ class _SettingsPageState extends State<SettingsPage> {
         padding: AppPaddings.sliderTile,
         child: _MinimumUpdateAgeSliderTile(),
       ),
-      const SizedBox(height: AppSpacings.sectionGap),
+      SectionHeader(tr('installation'), padding: _settingsSectionPadding),
       ToggleTile(
-        plain: true,
-        icon: Icons.download_outlined,
         label: tr('parallelDownloads'),
         value: settingsProvider.parallelDownloads,
         onChanged: (value) => settingsProvider.parallelDownloads = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.security_outlined,
         label: tr('verifySigningCertHashes'),
         value: settingsProvider.verifySigningCertHashes,
         onChanged: (value) => settingsProvider.verifySigningCertHashes = value,
@@ -946,8 +937,6 @@ class _SettingsPageState extends State<SettingsPage> {
       if (settingsProvider.installerMode == InstallerMode.shizuku.name ||
           settingsProvider.installerMode == InstallerMode.root.name)
         ToggleTile(
-          plain: true,
-          icon: Icons.admin_panel_settings_outlined,
           label: tr('shizukuPretendToBeGooglePlay'),
           value: settingsProvider.shizukuPretendToBeGooglePlay,
           onChanged: (value) =>
@@ -1077,7 +1066,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     final children = <Widget>[
-      const SizedBox(height: AppSpacings.sectionGap),
+      SectionHeader(tr('theme'), padding: _settingsSectionPadding),
       // Theme segmented button wrapped in CardTile so shapeCardTiles finds it.
       CardTile(
         transparent: true,
@@ -1121,8 +1110,6 @@ class _SettingsPageState extends State<SettingsPage> {
         _caption(context, tr('followSystemThemeExplanation')),
       if (settingsProvider.theme != ThemeSettings.light)
         ToggleTile(
-          plain: true,
-          icon: Icons.dark_mode_outlined,
           label: tr('useBlackTheme'),
           value: settingsProvider.useBlackTheme,
           onChanged: (value) => settingsProvider.useBlackTheme = value,
@@ -1161,10 +1148,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ),
-      const SizedBox(height: AppSpacings.sectionGap),
+      SectionHeader(tr('appListSection'), padding: _settingsSectionPadding),
       _fieldTile(context, sortDropdown),
       orderControl,
-      const SizedBox(height: AppSpacings.sectionGap),
+      SectionHeader(tr('languageAndText'), padding: _settingsSectionPadding),
       _fieldTile(context, const _LocaleDropdown()),
       if (sdk >= 29)
         _fieldTile(
@@ -1207,24 +1194,18 @@ class _SettingsPageState extends State<SettingsPage> {
             },
           ),
         ),
-      const SizedBox(height: AppSpacings.sectionGap),
+      SectionHeader(tr('appBehavior'), padding: _settingsSectionPadding),
       ToggleTile(
-        plain: true,
-        icon: Icons.language,
         label: tr('showWebInAppView'),
         value: settingsProvider.showAppWebpage,
         onChanged: (value) => settingsProvider.showAppWebpage = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.push_pin_outlined,
         label: tr('pinUpdates'),
         value: settingsProvider.pinUpdates,
         onChanged: (value) => settingsProvider.pinUpdates = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.sort,
         label: tr('moveNonInstalledAppsToBottom'),
         value: settingsProvider.buryNonInstalled,
         onChanged: (value) => settingsProvider.buryNonInstalled = value,
@@ -1254,43 +1235,31 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.warning_amber_rounded,
         label: tr('dontShowTrackOnlyWarnings'),
         value: settingsProvider.hideTrackOnlyWarning,
         onChanged: (value) => settingsProvider.hideTrackOnlyWarning = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.unfold_less,
         label: tr('collapseGroupsOnStartup'),
         value: settingsProvider.collapseGroupsOnStartup,
         onChanged: (value) => settingsProvider.collapseGroupsOnStartup = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.warning_amber_rounded,
         label: tr('dontShowAPKOriginWarnings'),
         value: settingsProvider.hideAPKOriginWarning,
         onChanged: (value) => settingsProvider.hideAPKOriginWarning = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.touch_app_outlined,
         label: tr('highlightTouchTargets'),
         value: settingsProvider.highlightTouchTargets,
         onChanged: (value) => settingsProvider.highlightTouchTargets = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.swipe,
         label: tr('disableSwipeActions'),
         value: settingsProvider.disableSwipeActions,
         onChanged: (value) => settingsProvider.disableSwipeActions = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.phone_android,
         label: tr('alwaysUsePhoneLayout'),
         value: settingsProvider.alwaysUsePhoneLayout,
         onChanged: (value) => settingsProvider.alwaysUsePhoneLayout = value,
@@ -1344,23 +1313,17 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.vibration,
         label: tr('tactileFeedbackEnabled'),
         value: settingsProvider.tactileFeedbackEnabled,
         onChanged: (value) => settingsProvider.tactileFeedbackEnabled = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.delete_outline,
         label: tr('removeDialogRemoveEntryDefault'),
         value: settingsProvider.removeDialogRemoveEntryDefault,
         onChanged: (value) =>
             settingsProvider.removeDialogRemoveEntryDefault = value,
       ),
       ToggleTile(
-        plain: true,
-        icon: Icons.delete_forever_outlined,
         label: tr('removeDialogUninstallDefault'),
         value: settingsProvider.removeDialogUninstallDefault,
         onChanged: (value) =>

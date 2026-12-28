@@ -5,6 +5,22 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 
 class NativeFeatures {
+  static const _applicationChannel = MethodChannel(
+    'io.github.dodoko_yuria.vintanium/application',
+  );
+
+  static Future<bool> canLaunchApp(String packageId) async {
+    try {
+      return await _applicationChannel.invokeMethod<bool>(
+            'canLaunchApp',
+            {'package': packageId},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static bool _systemFontAttempted = false;
 
   static Future<ByteData> _readFileBytes(String path) async {

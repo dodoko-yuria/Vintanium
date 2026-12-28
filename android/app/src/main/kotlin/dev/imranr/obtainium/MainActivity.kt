@@ -181,6 +181,14 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getPackageName" -> result.success(packageName)
+                "canLaunchApp" -> {
+                    val target = call.argument<String>("package")
+                    result.success(
+                        target != null && target.isNotBlank() &&
+                            runCatching { packageManager.getLaunchIntentForPackage(target) != null }
+                                .getOrDefault(false),
+                    )
+                }
                 else -> result.notImplemented()
             }
         }

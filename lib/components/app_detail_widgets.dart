@@ -78,7 +78,6 @@ class AppHeaderCard extends StatelessWidget {
   final Widget icon;
   final String name;
   final String author;
-  final VoidCallback? onOpen;
   final Widget? primaryAction;
   final String? primaryActionLabel;
   final bool isTV;
@@ -89,7 +88,6 @@ class AppHeaderCard extends StatelessWidget {
     required this.icon,
     required this.name,
     required this.author,
-    this.onOpen,
     this.primaryAction,
     this.primaryActionLabel,
     this.isTV = false,
@@ -177,53 +175,10 @@ class AppHeaderCard extends StatelessWidget {
               ],
             ),
           ),
-          if (onOpen != null) ...[
-            const SizedBox(width: AppSpacings.md),
-            ExcludeSemantics(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacings.md,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: cs.secondaryContainer,
-                  borderRadius: BorderRadius.circular(AppRadii.small),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.play_arrow,
-                      size: 18,
-                      color: cs.onSecondaryContainer,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      tr('open'),
-                      style: tt.labelLarge?.copyWith(
-                        color: cs.onSecondaryContainer,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
-    if (onOpen == null) return content;
-    final button = Semantics(
-      button: true,
-      label: tr('openApp', args: [name]),
-      onTap: onOpen,
-      excludeSemantics: true,
-      child: InkWell(onTap: onOpen, child: content),
-    );
-    return isTV
-        ? TvFocusRing(borderRadius: connectedTileBigRadius, child: button)
-        : button;
+    return content;
   }
 }
 

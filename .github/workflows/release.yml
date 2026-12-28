@@ -90,6 +90,23 @@ jobs:
           "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
       - name: Configure release build and resolve dependencies
         run: flutter build apk --release --flavor normal --split-per-abi --config-only
+      - name: Analyze Dart
+        run: flutter analyze --no-pub
+      - name: Test application logic
+        run: |
+          flutter test --no-pub \
+            test/bulk_update_selection_test.dart \
+            test/app_font_test.dart \
+            test/app_logs_setting_test.dart \
+            test/app_setting_state_test.dart \
+            test/detail_page_probe_test.dart \
+            test/skip_version_test.dart \
+            test/update_health_test.dart \
+            test/verification_share_mode_test.dart \
+            test/version_plan_test.dart \
+            test/version_reconciliation_test.dart \
+            test/translation_shape_test.dart
+          flutter test --no-pub test/app_list_selection_test.dart --name '^(deduplicates apps shown in several categories|bulk actions use only selected apps still visible after filtering|an unselected single pending app remains a bulk target)$'
       - name: Build signed APKs with R8
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

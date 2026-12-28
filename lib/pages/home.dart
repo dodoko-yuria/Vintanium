@@ -493,7 +493,7 @@ class _HomePageState extends State<HomePage> {
             appsBuilder: buildAppsPage,
             addBuilder: (key, onAdded) =>
                 AddAppPage(key: key, onAppAdded: onAdded),
-            importExportPage: const ImportExportTab(),
+            importExportPage: const ImportExportTab(isTabRoot: true),
             settingsPage: const SettingsPage(isTabRoot: true),
             labels: [
               tr('appsString'),

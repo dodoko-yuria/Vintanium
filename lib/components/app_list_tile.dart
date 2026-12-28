@@ -1170,8 +1170,12 @@ class _ClassicVersionLabel extends StatelessWidget {
     final changes = _VersionLabel.changesLabel(app, showChangesFn != null);
     final content = InkWell(
       onTap: showChangesFn,
+      splashFactory: highlight ? null : NoSplash.splashFactory,
+      highlightColor: highlight ? null : Colors.transparent,
+      hoverColor: highlight ? null : Colors.transparent,
+      focusColor: highlight ? null : Colors.transparent,
       child: Container(
-        width: (MediaQuery.sizeOf(context).width / 4).clamp(0.0, 160.0).toDouble(),
+        width: (MediaQuery.sizeOf(context).width * 0.36).clamp(0.0, 180.0).toDouble(),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           color: highlight && showChangesFn != null
@@ -1181,9 +1185,7 @@ class _ClassicVersionLabel extends StatelessWidget {
                     .withAlpha(theme.brightness == Brightness.light ? 20 : 40)
               : null,
         ),
-        padding: highlight
-            ? const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 0)
-            : const EdgeInsetsDirectional.fromSTEB(24, 0, 0, 0),
+        padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,

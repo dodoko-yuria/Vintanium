@@ -1071,6 +1071,7 @@ class GeneratedFormModal extends StatefulWidget {
     this.primaryActionColour,
     this.tileMode = false,
     this.onValueChanges,
+    this.validateValues,
   });
 
   final String title;
@@ -1085,6 +1086,7 @@ class GeneratedFormModal extends StatefulWidget {
   /// Called in addition to the modal's own state tracking, e.g. so callers
   /// can rebuild [items] when a field changes.
   final OnValueChanges? onValueChanges;
+  final bool Function(Map<String, dynamic> values)? validateValues;
 
   @override
   State<GeneratedFormModal> createState() => _GeneratedFormModalState();
@@ -1123,7 +1125,7 @@ class _GeneratedFormModalState extends State<GeneratedFormModal> {
               widget.onValueChanges?.call(values, valid, isBuilding);
               setState(() {
                 this.values = values;
-                this.valid = valid;
+                this.valid = valid && (widget.validateValues?.call(values) ?? true);
               });
             },
           ),

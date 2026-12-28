@@ -398,15 +398,20 @@ class AppIcon extends StatelessWidget {
                 opacity: dimmed ? const AlwaysStoppedAnimation(0.6) : null,
               )
             : ColoredBox(
-                color: colorScheme.surfaceContainerLow,
-                child: Padding(
-                  padding: EdgeInsets.all(size * 0.12),
-                  child: Image.asset(
-                    'assets/graphics/app_placeholder.png',
-                    fit: BoxFit.contain,
-                    cacheWidth: cacheDim,
-                    gaplessPlayback: true,
-                    excludeFromSemantics: true,
+                color: colorScheme.surfaceContainerHighest,
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: size * 0.45,
+                    child: Image.asset(
+                      'assets/graphics/app_placeholder.png',
+                      fit: BoxFit.contain,
+                      cacheWidth: cacheDim,
+                      gaplessPlayback: true,
+                      excludeFromSemantics: true,
+                      opacity: AlwaysStoppedAnimation(
+                        Theme.of(context).brightness == Brightness.dark ? 0.5 : 0.4,
+                      ),
+                    ),
                   ),
                 ),
               ),

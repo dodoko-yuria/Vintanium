@@ -24,36 +24,31 @@ void main() {
     );
   });
 
-  testWidgets('the header card opens the app from anywhere in the card', (
-    tester,
-  ) async {
+  testWidgets('only the provided icon handles opening the app', (tester) async {
     var opened = 0;
     await tester.pumpWidget(
       _wrap(
         AppHeaderCard(
-          icon: const SizedBox(width: 56, height: 56),
-          name: 'Obtainium',
-          author: 'ImranR98',
-          onOpen: () => opened++,
+          icon: InkWell(
+            key: const Key('launch-icon'),
+            onTap: () => opened++,
+            child: const SizedBox(width: 56, height: 56),
+          ),
+          name: 'Vintanium',
+          author: 'Author',
         ),
       ),
     );
 
-    expect(find.text('Open'), findsOneWidget);
-    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-
-    await tester.tap(find.text('Obtainium'));
-    await tester.pump();
+    await tester.tap(find.text('Vintanium'));
+    expect(opened, 0);
+    await tester.tap(find.byKey(const Key('launch-icon')));
     expect(opened, 1);
-
-    await tester.tap(find.text('Open'));
-    await tester.pump();
-    expect(opened, 2);
+    expect(find.text('Open'), findsNothing);
   });
 
-  testWidgets('the hybrid header exposes only the primary action', (tester) async {
+  testWidgets('the hybrid header keeps the primary action', (tester) async {
     var updated = 0;
-    var opened = 0;
     await tester.pumpWidget(
       _wrap(
         AppHeaderCard(
@@ -61,7 +56,6 @@ void main() {
           name: 'Vintanium',
           author: 'Author',
           hybrid: true,
-          onOpen: () => opened++,
           primaryActionLabel: 'Update',
           primaryAction: FilledButton.icon(
             onPressed: () => updated++,
@@ -72,29 +66,8 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Vintanium'));
-    expect(opened, 0);
-    expect(find.text('Open'), findsNothing);
     await tester.tap(find.text('Update'));
     expect(updated, 1);
-    expect(opened, 0);
-  });
-
-  testWidgets('the header card is inert when the app is not installed', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _wrap(
-        const AppHeaderCard(
-          icon: SizedBox(width: 56, height: 56),
-          name: 'Obtainium',
-          author: 'ImranR98',
-        ),
-      ),
-    );
-
     expect(find.text('Open'), findsNothing);
-    expect(find.byIcon(Icons.play_arrow), findsNothing);
-    expect(find.byType(InkWell), findsNothing);
   });
 }

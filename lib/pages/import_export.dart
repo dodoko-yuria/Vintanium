@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:obtainium/app_sources/githubstars.dart';
 import 'package:obtainium/components/generated_form_renderer.dart';
 import 'package:obtainium/components/ui_widgets.dart';
 import 'package:obtainium/custom_errors.dart';
@@ -244,8 +243,12 @@ class ImportExportContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SectionHeader(tr('obtainiumExport'), padding: EdgeInsets.zero),
+        const SizedBox(height: AppSpacings.sm),
         const ExportSection(),
         const SizedBox(height: AppSpacings.sectionGap),
+        SectionHeader(tr('import'), padding: EdgeInsets.zero),
+        const SizedBox(height: AppSpacings.sm),
         const ImportSection(),
       ],
     );
@@ -253,7 +256,9 @@ class ImportExportContent extends StatelessWidget {
 }
 
 class ImportExportTab extends StatelessWidget {
-  const ImportExportTab({super.key});
+  const ImportExportTab({super.key, this.isTabRoot = false});
+
+  final bool isTabRoot;
 
   @override
   Widget build(BuildContext context) {
@@ -262,12 +267,18 @@ class ImportExportTab extends StatelessWidget {
       enabled: !isTV,
       child: Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: CustomScrollView(
+      body: SafeArea(
+        top: isTabRoot && !isTV,
+        bottom: false,
+        left: false,
+        right: false,
+        child: CustomScrollView(
         slivers: [
-          CustomAppBar(
-            title: tr('importExport'),
-            automaticallyImplyLeading: false,
-          ),
+          if (!isTabRoot || isTV)
+            CustomAppBar(
+              title: tr('importExport'),
+              automaticallyImplyLeading: false,
+            ),
           SliverPadding(
             padding: isTV ? AppPaddings.page : EdgeInsets.zero,
             sliver: const SliverToBoxAdapter(child: ImportExportContent()),
@@ -276,7 +287,7 @@ class ImportExportTab extends StatelessWidget {
             child: SizedBox(height: MediaQuery.of(context).padding.bottom),
           ),
         ],
-      ),
+      )),
     ));
   }
 }
@@ -312,10 +323,9 @@ class _ImportSectionState extends State<ImportSection> {
           flattenInHybrid: true,
           isFirst: true,
           isLast: true,
-          child: PreferenceRow(
+          child: ActionListTile(
             icon: Icons.download_outlined,
             label: tr('obtainiumImport'),
-            subtitle: Text(tr('importBackupDescription')),
             onTap: importInProgress ? null : () => _runObtainiumImport(context),
           ),
         ),
@@ -325,7 +335,7 @@ class _ImportSectionState extends State<ImportSection> {
             flattenInHybrid: true,
             isFirst: true,
             isLast: true,
-            child: PreferenceRow(
+            child: ActionListTile(
               icon: Icons.folder_open_outlined,
               label: tr('importFromDownloads'),
               onTap: importInProgress
@@ -338,10 +348,9 @@ class _ImportSectionState extends State<ImportSection> {
           spacing: AppSpacings.xxs,
           children: () {
             final tiles = <Widget>[
-              PreferenceRow(
+              ActionListTile(
                 icon: Icons.format_list_bulleted_outlined,
                 label: tr('importFromURLList'),
-                subtitle: Text(tr('importUrlsDescription')),
                 onTap: importInProgress
                     ? null
                     : () => Navigator.push(
@@ -355,12 +364,9 @@ class _ImportSectionState extends State<ImportSection> {
                       ),
               ),
               ...context.read<SourceProvider>().massUrlSources.map(
-                (source) => PreferenceRow(
+                (source) => ActionListTile(
                   icon: Icons.cloud_download_outlined,
                   label: tr('importX', args: [source.name]),
-                  subtitle: source is GitHubStars
-                      ? Text(tr('importStarsDescription'))
-                      : null,
                   onTap: importInProgress
                       ? null
                       : () => _runMassSourceImport(context, source),
@@ -641,15 +647,6 @@ class _ExportSectionState extends State<ExportSection> {
     super.dispose();
   }
 
-  String _folderLabel(Uri? dir) {
-    if (dir == null) return tr('exportFolderNotSelected');
-    if (dir.scheme == 'tv-downloads') return tr('downloadsFolder');
-    final segments = dir.pathSegments;
-    if (segments.isEmpty) return dir.toString();
-    final name = segments.last.split(':').last;
-    return name.isEmpty ? segments.last : name;
-  }
-
   Future<Uri?> _availableExportDir(
     SettingsProvider settingsProvider, {
     required bool hasStoredDir,
@@ -719,10 +716,15 @@ class _ExportSectionState extends State<ExportSection> {
             flattenInHybrid: true,
             isFirst: true,
             isLast: false,
-            child: PreferenceRow(
+            child: ActionListTile(
               icon: Icons.folder_open_outlined,
               label: tr('pickExportDir'),
-              subtitle: Text(_folderLabel(snapshot.data)),
+              trailing: snapshot.data != null
+                  ? Icon(
+                      Icons.check_circle,
+                      color: Theme.of(context).colorScheme.primary,
+                    )
+                  : null,
               onTap: exportInProgress
                   ? null
                   : () => runObtainiumExport(pickOnly: true),
@@ -734,7 +736,7 @@ class _ExportSectionState extends State<ExportSection> {
               flattenInHybrid: true,
               isFirst: false,
               isLast: false,
-              child: PreferenceRow(
+              child: ActionListTile(
                 icon: Icons.download_outlined,
                 label: tr('useDownloadsFolder'),
                 trailing: exportDirKey == kDownloadsExportDir
@@ -756,10 +758,9 @@ class _ExportSectionState extends State<ExportSection> {
             flattenInHybrid: true,
             isFirst: false,
             isLast: snapshot.data == null,
-            child: PreferenceRow(
+            child: ActionListTile(
               icon: Icons.upload_outlined,
               label: tr('obtainiumExport'),
-              subtitle: Text(tr('exportBackupDescription')),
               onTap: snapshot.data == null || exportInProgress
                   ? null
                   : runObtainiumExport,

@@ -65,7 +65,7 @@
     "appURLList": "Список URL-адресов приложений",
     "appWithIdOrNameNotFound": "Приложение с таким ID или названием не было найдено",
     "appearance": "Внешний вид",
-    "appFont": "App font",
+    "appFont": "Шрифт приложения",
     "apps": {
         "one": "{} приложение",
         "few": "{} приложения",

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,7 @@ import 'package:obtainium/utils/update_health.dart';
 import 'package:obtainium/utils/locale_utils.dart';
 import 'package:obtainium/main.dart';
 import 'package:obtainium/utils/nav_helper.dart';
+import 'package:obtainium/utils/native_features.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -887,14 +889,17 @@ class _AppPageState extends State<AppPage> {
   }
 
   Widget _buildHeaderSection(AppInMemory? app, bool areDownloadsRunning) {
-    final installed = app?.installedInfo != null;
     return _buildSection(
       true,
       true,
       padding: EdgeInsets.zero,
       children: [
         AppHeaderCard(
-          icon: AppIcon(bytes: app?.icon, size: 56, radius: 14),
+          icon: _AppLaunchIcon(
+            packageId: app?.installedInfo != null ? app!.app.id : null,
+            name: app?.name ?? tr('app'),
+            bytes: app?.icon,
+          ),
           name: app?.name ?? tr('app'),
           author: app?.author ?? tr('unknown'),
           isTV: settingsProvider.isTV,
@@ -903,12 +908,6 @@ class _AppPageState extends State<AppPage> {
               ? _getPrimaryButton(context, app, areDownloadsRunning, hybrid: true)
               : null,
           primaryActionLabel: _hybrid ? _primaryActionLabel(app) : null,
-          onOpen: !_hybrid && installed
-              ? () {
-                  settingsProvider.lightImpact();
-                  packageManager.openApp(app!.app.id);
-                }
-              : null,
         ),
       ],
     );
@@ -1321,6 +1320,28 @@ class _AppPageState extends State<AppPage> {
     });
   }
 
+  Widget _equalSecondaryActions(List<Widget> actions) {
+    if (actions.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableSlots = (constraints.maxWidth / 48).floor();
+        final slots = availableSlots < 1 ? 1 : availableSlots;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var start = 0; start < actions.length; start += slots)
+              Row(
+                children: [
+                  for (final action in actions.skip(start).take(slots))
+                    Expanded(child: action),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildActionsContent(
     AppInMemory? app,
     AppsProvider appsProvider,
@@ -1398,21 +1419,26 @@ class _AppPageState extends State<AppPage> {
                     : null,
               );
               if (_hybrid && !showAppWebpageFinal) {
-                return Wrap(
-                  alignment: WrapAlignment.spaceEvenly,
-                  children: actions,
+                return _equalSecondaryActions(actions);
+              }
+              final primary = _getPrimaryButton(
+                context, app, areDownloadsRunning, hybrid: _hybrid,
+              );
+              if (constraints.maxWidth < 280) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _equalSecondaryActions(actions),
+                    const SizedBox(height: AppSpacings.elementGap),
+                    Align(alignment: AlignmentDirectional.centerEnd, child: primary),
+                  ],
                 );
               }
               return Row(
                 children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(children: actions),
-                    ),
-                  ),
+                  Expanded(child: _equalSecondaryActions(actions)),
                   const SizedBox(width: AppSpacings.elementGap),
-                  _getPrimaryButton(context, app, areDownloadsRunning, hybrid: _hybrid),
+                  primary,
                 ],
               );
             },
@@ -1621,6 +1647,80 @@ class _AppPageState extends State<AppPage> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _AppLaunchIcon extends StatefulWidget {
+  const _AppLaunchIcon({
+    required this.packageId,
+    required this.name,
+    required this.bytes,
+  });
+
+  final String? packageId;
+  final String name;
+  final Uint8List? bytes;
+
+  @override
+  State<_AppLaunchIcon> createState() => _AppLaunchIconState();
+}
+
+class _AppLaunchIconState extends State<_AppLaunchIcon> {
+  late Future<bool> _canLaunch;
+
+  Future<bool> _check() => widget.packageId == null
+      ? Future.value(false)
+      : NativeFeatures.canLaunchApp(widget.packageId!);
+
+  @override
+  void initState() {
+    super.initState();
+    _canLaunch = _check();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AppLaunchIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.packageId != widget.packageId) _canLaunch = _check();
+  }
+
+  Future<void> _open() async {
+    final id = widget.packageId;
+    if (id == null) return;
+    try {
+      final available = await NativeFeatures.canLaunchApp(id);
+      if (!mounted || widget.packageId != id) return;
+      if (!available) {
+        setState(() => _canLaunch = Future.value(false));
+        return;
+      }
+      context.read<SettingsProvider>().lightImpact();
+      await packageManager.openApp(id);
+    } catch (_) {
+      if (mounted && widget.packageId == id) {
+        setState(() => _canLaunch = Future.value(false));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _canLaunch,
+      builder: (context, snapshot) {
+        final enabled = snapshot.connectionState == ConnectionState.done &&
+            snapshot.data == true && widget.packageId != null;
+        final label = tr('openApp', args: [widget.name]);
+        final icon = AppIconAction(
+          semanticLabel: enabled ? label : widget.name,
+          enabled: enabled,
+          borderRadius: 14,
+          onTap: enabled ? () => unawaited(_open()) : null,
+          child: AppIcon(bytes: widget.bytes, size: 56, radius: 14),
+        );
+        return enabled ? Tooltip(message: label, child: icon) : icon;
+      },
     );
   }
 }

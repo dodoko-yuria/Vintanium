@@ -923,20 +923,26 @@ class AddAppPageState extends State<AddAppPage> {
       bottomNavigationBar: pickedSource == null
           ? _getSourcesListWidget(context)
           : null,
-      body: CustomScrollView(
+      body: SafeArea(
+        top: widget.onAppAdded != null && !settingsProvider.isTV,
+        bottom: false,
+        left: false,
+        right: false,
+        child: CustomScrollView(
         shrinkWrap: !settingsProvider.isTV,
         slivers: <Widget>[
-          CustomAppBar(
-            title: tr(settingsProvider.isTV ? 'addApp' : 'add'),
-            classic: !settingsProvider.isTV,
-            compactExpandedTitle: !settingsProvider.isTV,
-            automaticallyImplyLeading: widget.onAppAdded == null,
-          ),
+          if (widget.onAppAdded == null || settingsProvider.isTV)
+            CustomAppBar(
+              title: tr(settingsProvider.isTV ? 'addApp' : 'add'),
+              classic: !settingsProvider.isTV,
+              compactExpandedTitle: !settingsProvider.isTV,
+              automaticallyImplyLeading: widget.onAppAdded == null,
+            ),
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 16,
-                settingsProvider.isTV ? 0 : 16,
+                settingsProvider.isTV ? 0 : widget.onAppAdded != null ? 8 : 16,
                 16,
                 settingsProvider.isTV ? MediaQuery.of(context).padding.bottom : 16,
               ),
@@ -961,7 +967,7 @@ class AddAppPageState extends State<AddAppPage> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 

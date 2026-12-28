@@ -20,6 +20,7 @@ import 'package:obtainium/providers/settings_provider.dart';
 import 'package:obtainium/providers/source_provider.dart';
 import 'package:obtainium/utils/nav_helper.dart';
 import 'package:obtainium/utils/app_list_selection.dart';
+import 'package:obtainium/utils/bulk_update_selection.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -365,26 +366,51 @@ class AppsPageState extends State<AppsPage> {
     List<String> newInstallIds,
     List<String> trackOnlyUpdateIds,
   ) {
-    final totalApps =
-        existingUpdateIds.length +
-        newInstallIds.length +
-        trackOnlyUpdateIds.length;
-    showDialog<Set<String>>(
+    final selection = BulkUpdateSelection(
+      updates: existingUpdateIds,
+      installs: newInstallIds,
+      tracked: trackOnlyUpdateIds,
+    );
+    final updates = selection.updates;
+    final installs = selection.installs;
+    final tracked = selection.tracked;
+    final items = <List<GeneratedFormItem>>[
+      if (updates.isNotEmpty)
+        [
+          GeneratedFormSwitch(
+            'updates',
+            label: tr('updateX', args: [plural('apps', updates.length).toLowerCase()]),
+            value: selection.updateDefault,
+          ),
+        ],
+      if (installs.isNotEmpty)
+        [
+          GeneratedFormSwitch(
+            'installs',
+            label: tr('installX', args: [plural('apps', installs.length).toLowerCase()]),
+            value: selection.installDefault,
+          ),
+        ],
+      if (tracked.isNotEmpty)
+        [
+          GeneratedFormSwitch(
+            'trackonlies',
+            label: tr('markXTrackOnlyAsUpdated', args: [plural('apps', tracked.length)]),
+            value: selection.trackedDefault,
+          ),
+        ],
+    ];
+    showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (BuildContext ctx) {
-        return _BulkUpdateDialog(
-          existingUpdateIds: existingUpdateIds,
-          newInstallIds: newInstallIds,
-          trackOnlyUpdateIds: trackOnlyUpdateIds,
-          totalApps: totalApps,
-          apps: appsProvider.apps,
-        );
-      },
-    ).then((selectedIds) {
-      if (selectedIds != null) {
-        if (!context.mounted) return;
-        _obtainApps(selectedIds.toList(), context);
-      }
+      builder: (ctx) => GeneratedFormModal(
+        title: tr('changeX', args: [plural('apps', selection.total).toLowerCase()]),
+        items: items,
+        validateValues: BulkUpdateSelection.hasSelection,
+      ),
+    ).then((values) {
+      if (values == null || !context.mounted) return;
+      final selected = selection.selected(values);
+      _obtainApps(selected.toList(), context);
     });
   }
 
@@ -797,13 +823,12 @@ class AppsPageState extends State<AppsPage> {
                       icon: Icons.download_rounded,
                       label: tr('installUpdateSelectedApps'),
                       onTap: () {
-                        settingsProvider.heavyImpact();
-                        _showObtainDialog(
+                        massObtainCallback(
                           context,
                           existingUpdateIds,
                           newInstallIds,
                           trackOnlyUpdateIds,
-                        );
+                        )?.call();
                       },
                     ),
                   optionTile(
@@ -1751,7 +1776,12 @@ class AppsPageState extends State<AppsPage> {
                 ),
               ]
             : null,
-        body: GestureDetector(
+        body: SafeArea(
+          top: widget.classicPhoneLayout,
+          bottom: false,
+          left: false,
+          right: false,
+          child: GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           child: RefreshIndicator(
@@ -1767,27 +1797,14 @@ class AppsPageState extends State<AppsPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 controller: scrollController,
                 slivers: <Widget>[
-                  if (widget.classicPhoneLayout)
-                    SliverAppBar(
-                      pinned: true,
-                      automaticallyImplyLeading: false,
-                      expandedHeight: 100,
-                      actions: appBarActions,
-                      flexibleSpace: FlexibleSpaceBar(
-                        expandedTitleScale: 1.25,
-                        titlePadding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 16,
-                        ),
-                        title: Text(
-                          tr('appsString'),
-                          style: TextStyle(
-                            color: Theme.of(context).textTheme.bodyMedium?.color,
-                          ),
-                        ),
+                  if (widget.classicPhoneLayout && appBarActions.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: appBarActions,
                       ),
                     )
-                  else
+                  else if (!widget.classicPhoneLayout)
                     CustomAppBar(
                       title: tr('appsString'),
                       actions: appBarActions,
@@ -1825,7 +1842,7 @@ class AppsPageState extends State<AppsPage> {
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
     if (!widget.classicPhoneLayout || settingsProvider.isTV) return page;
@@ -1890,212 +1907,6 @@ class _RefreshProgressBar extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _BulkUpdateDialog extends StatefulWidget {
-  final List<String> existingUpdateIds;
-  final List<String> newInstallIds;
-  final List<String> trackOnlyUpdateIds;
-  final int totalApps;
-  final Map<String, AppInMemory> apps;
-
-  const _BulkUpdateDialog({
-    required this.existingUpdateIds,
-    required this.newInstallIds,
-    required this.trackOnlyUpdateIds,
-    required this.totalApps,
-    required this.apps,
-  });
-
-  @override
-  State<_BulkUpdateDialog> createState() => _BulkUpdateDialogState();
-}
-
-class _BulkUpdateDialogState extends State<_BulkUpdateDialog> {
-  late Set<String> selectedIds;
-
-  @override
-  void initState() {
-    super.initState();
-    selectedIds = {...widget.existingUpdateIds, ...widget.trackOnlyUpdateIds};
-    if (widget.existingUpdateIds.isEmpty) {
-      selectedIds.addAll(widget.newInstallIds);
-    }
-  }
-
-  bool get allSelected => selectedIds.length == widget.totalApps;
-
-  void _toggleAll() {
-    setState(() {
-      if (allSelected) {
-        selectedIds.clear();
-      } else {
-        selectedIds = {
-          ...widget.existingUpdateIds,
-          ...widget.newInstallIds,
-          ...widget.trackOnlyUpdateIds,
-        };
-      }
-    });
-  }
-
-  Widget _sectionHeader(String label, List<String> ids, ColorScheme cs) {
-    if (ids.isEmpty) return const SizedBox.shrink();
-    final tt = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 4),
-      child: Row(
-        children: [
-          const SizedBox(width: AppSpacings.elementGap),
-          Text(
-            label,
-            style: tt.bodySmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: cs.primary,
-            ),
-          ),
-          Text(
-            ' (${ids.length})',
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _appCheckRow(String id, ColorScheme cs) {
-    final aim = widget.apps[id];
-    final tt = Theme.of(context).textTheme;
-    if (aim == null) return const SizedBox.shrink();
-    final isNewInstall = aim.app.installedVersion == null;
-    final isUpdate =
-        aim.app.installedVersion != null &&
-        aim.app.installedVersion != aim.app.latestVersion;
-    final versionLabel = isUpdate
-        ? '${aim.app.installedVersion} → ${aim.app.latestVersion}'
-        : aim.app.latestVersion;
-    return CheckboxListTile(
-      dense: true,
-      contentPadding: const EdgeInsets.only(left: 4, right: 4),
-      visualDensity: VisualDensity.compact,
-      value: selectedIds.contains(id),
-      onChanged: (checked) {
-        context.read<SettingsProvider>().selectionClick();
-        setState(() {
-          if (checked == true) {
-            selectedIds.add(id);
-          } else {
-            selectedIds.remove(id);
-          }
-        });
-      },
-      secondary: AppIcon(
-        bytes: aim.icon,
-        size: 36,
-        radius: 8,
-        dimmed: isNewInstall,
-      ),
-      title: Text(
-        aim.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.bodyMedium,
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (aim.author.isNotEmpty)
-            Text(
-              tr('byX', args: [aim.author]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
-          if (versionLabel.isNotEmpty)
-            Directionality(
-              // Force LTR for the "old → new" transition so the arrow isn't
-              // bidi-mirrored/reordered under RTL locales, which made it
-              // look like a downgrade instead of an update.
-              textDirection: isUpdate
-                  ? TextDirection.ltr
-                  : Directionality.of(context),
-              child: Text(
-                versionLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-              ),
-            ),
-        ],
-      ),
-      controlAffinity: ListTileControlAffinity.leading,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return AlertDialog(
-      scrollable: true,
-      title: Text(
-        tr('changeX', args: [plural('apps', widget.totalApps).toLowerCase()]),
-      ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Checkbox(
-                  value: allSelected,
-                  tristate: selectedIds.isNotEmpty && !allSelected,
-                  onChanged: (_) => _toggleAll(),
-                  visualDensity: VisualDensity.compact,
-                ),
-                TextButton(
-                  onPressed: _toggleAll,
-                  child: Text(
-                    allSelected
-                        ? tr('deselectX', args: [widget.totalApps.toString()])
-                        : tr('selectAll'),
-                  ),
-                ),
-              ],
-            ),
-            _sectionHeader(tr('updates'), widget.existingUpdateIds, cs),
-            ...widget.existingUpdateIds.map((id) => _appCheckRow(id, cs)),
-            _sectionHeader(tr('nonInstalledApps'), widget.newInstallIds, cs),
-            ...widget.newInstallIds.map((id) => _appCheckRow(id, cs)),
-            if (widget.trackOnlyUpdateIds.isNotEmpty) ...[
-              _sectionHeader(tr('trackOnly'), widget.trackOnlyUpdateIds, cs),
-              ...widget.trackOnlyUpdateIds.map((id) => _appCheckRow(id, cs)),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          autofocus: context.read<SettingsProvider>().isTV,
-          onPressed: () {
-            Navigator.of(context).pop(null);
-          },
-          child: Text(tr('cancel')),
-        ),
-        FilledButton(
-          onPressed: selectedIds.isEmpty
-              ? null
-              : () {
-                  context.read<SettingsProvider>().selectionClick();
-                  Navigator.of(context).pop(selectedIds);
-                },
-          child: Text(tr('continue')),
-        ),
-      ],
     );
   }
 }

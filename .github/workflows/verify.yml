@@ -40,6 +40,8 @@ jobs:
           "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
       - name: Check changed lines
         run: git diff --check 8d070777d2faf9b6d7a188113055194642fd3184 HEAD
+      - name: Compile signing validator
+        run: javac -d "$RUNNER_TEMP/vintanium-check" tool/CheckSigning.java
       - name: Test release validation
         run: python3 -m unittest discover -s tool -p 'test_vintanium_release.py'
       - name: Resolve dependencies

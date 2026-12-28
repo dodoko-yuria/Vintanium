@@ -37,3 +37,13 @@ is not uploaded or included in the release.
 The release package is `io.github.dodoko_yuria.vintanium`. It installs
 separately from VG-001 debug and Obtainium. Export the app list from the old
 installation, then import it into Vintanium before removing the old app.
+
+## Signing failures
+
+The prerelease checks the keystore before starting the Android build. If it
+cannot open the store, verify that `KEYSTORE_BASE64` encodes the raw keystore
+file and that `KEYSTORE_PASSWORD` opens that same file. A ZIP archive is not
+a keystore. If the private key cannot be unlocked, verify `KEY_ALIAS` and
+`KEY_PASSWORD`. PKCS#12 stores commonly use the store password for the key.
+Check `SIGNING_CERT_SHA256` against the certificate in your trusted copy.
+Never paste keys or passwords into logs or chat.

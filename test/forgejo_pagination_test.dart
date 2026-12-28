@@ -105,7 +105,7 @@ void main() {
         'Vintanium-1.7.6-0.1.0-universal.apk',
         'SHA256SUMS.txt',
       ])
-        {
+        <String, dynamic>{
           'name': name,
           'url': 'https://example.com/$name',
           'browser_download_url': 'https://example.com/$name',

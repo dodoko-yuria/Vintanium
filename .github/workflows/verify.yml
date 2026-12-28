@@ -35,8 +35,8 @@ jobs:
             "$sdkmanager" "platforms;android-37"
           fi
           "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
-      - name: Resolve dependencies
-        run: flutter pub get
+      - name: Configure release build and resolve dependencies
+        run: flutter build apk --release --flavor normal --split-per-abi --config-only
       - name: Check changed lines
         run: git diff --check HEAD^ HEAD
       - name: Test release utilities

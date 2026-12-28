@@ -49,6 +49,32 @@ void main() {
     },
   );
 
+  test('app actions default to top for new and existing settings', () async {
+    var provider = await _providerWith({});
+    expect(provider.appActionsPosition, AppActionsPosition.top);
+
+    provider = await _providerWith({
+      'skipBulkUpdateConfirmation': true,
+      'appActionsPosition': 'unknown',
+    });
+    expect(provider.appActionsPosition, AppActionsPosition.top);
+    expect(provider.prefs!.getBool('skipBulkUpdateConfirmation'), isTrue);
+  });
+
+  test('app actions position persists and notifies listeners', () async {
+    final provider = await _providerWith({});
+    var notifications = 0;
+    provider.addListener(() => notifications++);
+    provider.appActionsPosition = AppActionsPosition.bottom;
+
+    final reloaded = SettingsProvider()
+      ..prefs = await SharedPreferences.getInstance();
+    expect(reloaded.appActionsPosition, AppActionsPosition.bottom);
+    expect(notifications, 1);
+    reloaded.appActionsPosition = AppActionsPosition.top;
+    expect(provider.appActionsPosition, AppActionsPosition.top);
+  });
+
   test('setting appFont notifies listeners', () async {
     final provider = await _providerWith({});
     var notifications = 0;

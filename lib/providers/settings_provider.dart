@@ -71,6 +71,8 @@ enum AppFont { montserrat, detectedSystem, flutterDefault }
 /// How much vertical space each app row uses in the app list.
 enum AppListDensity { standard, compact, dense }
 
+enum AppActionsPosition { top, bottom }
+
 /// What background work may run when a guard condition (not on Wi-Fi, not
 /// charging) is unmet. When the condition is met the mode is irrelevant.
 enum BgGuardMode { nothing, checksOnly, checksAndUpdates }
@@ -965,12 +967,16 @@ class SettingsProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  bool get skipBulkUpdateConfirmation {
-    return _getBool('skipBulkUpdateConfirmation') ?? false;
+  AppActionsPosition get appActionsPosition {
+    final stored = _getString('appActionsPosition');
+    if (stored != null && AppActionsPosition.values.any((p) => p.name == stored)) {
+      return AppActionsPosition.values.byName(stored);
+    }
+    return AppActionsPosition.top;
   }
 
-  set skipBulkUpdateConfirmation(bool val) {
-    prefs?.setBool('skipBulkUpdateConfirmation', val);
+  set appActionsPosition(AppActionsPosition position) {
+    prefs?.setString('appActionsPosition', position.name);
     notifyListeners();
   }
 

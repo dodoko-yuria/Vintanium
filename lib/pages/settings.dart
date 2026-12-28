@@ -849,12 +849,6 @@ class _SettingsPageState extends State<SettingsPage> {
         value: settingsProvider.hideDowngrades,
         onChanged: (value) => settingsProvider.hideDowngrades = value,
       ),
-      ToggleTile(
-        label: tr('skipBulkUpdateConfirmation'),
-        value: settingsProvider.skipBulkUpdateConfirmation,
-        onChanged: (value) =>
-            settingsProvider.skipBulkUpdateConfirmation = value,
-      ),
       const CardTile(
         transparent: true,
         flattenInHybrid: true,
@@ -1288,6 +1282,27 @@ class _SettingsPageState extends State<SettingsPage> {
             if (value != null) {
               settingsProvider.appListDensity = value;
             }
+          },
+        ),
+      ),
+      _fieldTile(
+        context,
+        TvDropdownMenu<AppActionsPosition>(
+          expandedInsets: EdgeInsets.zero,
+          label: Text(tr('appActionsPosition')),
+          initialSelection: settingsProvider.appActionsPosition,
+          dropdownMenuEntries: [
+            DropdownMenuEntry(
+              value: AppActionsPosition.top,
+              label: tr('appActionsPositionTop'),
+            ),
+            DropdownMenuEntry(
+              value: AppActionsPosition.bottom,
+              label: tr('appActionsPositionBottom'),
+            ),
+          ],
+          onSelected: (value) {
+            if (value != null) settingsProvider.appActionsPosition = value;
           },
         ),
       ),

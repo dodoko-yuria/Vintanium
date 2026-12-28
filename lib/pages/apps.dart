@@ -72,6 +72,7 @@ class AppsPageState extends State<AppsPage> {
   bool _selectionPruneScheduled = false;
   bool _classicSelectionIntent = false;
   bool _searchExpanded = false;
+  bool _bulkActionInProgress = false;
 
   final FocusNode _searchFocus = FocusNode();
   final TextEditingController searchController = TextEditingController();
@@ -307,111 +308,105 @@ class AppsPageState extends State<AppsPage> {
     List<String> newInstallIdsAllOrSelected,
     List<String> trackOnlyUpdateIdsAllOrSelected,
   ) {
-    return appsProvider.areDownloadsRunning() ||
+    return _bulkActionInProgress ||
+            appsProvider.areDownloadsRunning() ||
             (existingUpdateIdsAllOrSelected.isEmpty &&
                 newInstallIdsAllOrSelected.isEmpty &&
                 trackOnlyUpdateIdsAllOrSelected.isEmpty)
         ? null
         : () {
-            settingsProvider.heavyImpact();
-            if (settingsProvider.skipBulkUpdateConfirmation) {
-              // The setting is "skip update/install confirmation dialog", so
-              // new installs must be included too, not only updates.
-              final ids = <String>{
-                ...existingUpdateIdsAllOrSelected,
-                ...newInstallIdsAllOrSelected,
-                ...trackOnlyUpdateIdsAllOrSelected,
-              };
-              _obtainApps(ids.toList(), context);
-            } else {
-              _showObtainDialog(
-                context,
-                existingUpdateIdsAllOrSelected,
-                newInstallIdsAllOrSelected,
-                trackOnlyUpdateIdsAllOrSelected,
-              );
+            if (_bulkActionInProgress || appsProvider.areDownloadsRunning()) {
+              return;
             }
+            settingsProvider.heavyImpact();
+            unawaited(_showObtainDialog(
+              context,
+              existingUpdateIdsAllOrSelected,
+              newInstallIdsAllOrSelected,
+              trackOnlyUpdateIdsAllOrSelected,
+            ));
           };
   }
 
-  void _obtainApps(List<String> selectedIds, BuildContext context) {
-    if (selectedIds.isEmpty) return;
-    unawaited(
-      appsProvider
-          .downloadAndInstallLatestApps(
-            selectedIds,
-            appNavigatorKey.currentContext,
-          )
-          .then((value) {
-            if (value.isNotEmpty) {
-              if (context.mounted) {
-                showMessage(tr('appsUpdated'), context);
-                final np = context.read<NotificationsProvider>();
-                np.cancel(updateNotificationId);
-                np.cancel(
-                  SilentUpdateAttemptNotification([], id: value[0].hashCode).id,
-                );
-              }
-            }
-          })
-          .catchError((e) {
-            if (context.mounted) showError(e, context);
-          }),
-    );
+  Future<void> _obtainApps(List<String> selectedIds, BuildContext context) async {
+    if (selectedIds.isEmpty || appsProvider.areDownloadsRunning()) return;
+    try {
+      final value = await appsProvider.downloadAndInstallLatestApps(
+        selectedIds,
+        appNavigatorKey.currentContext,
+      );
+      if (value.isNotEmpty && context.mounted) {
+        showMessage(tr('appsUpdated'), context);
+        final np = context.read<NotificationsProvider>();
+        np.cancel(updateNotificationId);
+        np.cancel(
+          SilentUpdateAttemptNotification([], id: value[0].hashCode).id,
+        );
+      }
+    } catch (e) {
+      if (context.mounted) showError(e, context);
+    }
   }
 
-  void _showObtainDialog(
+  Future<void> _showObtainDialog(
     BuildContext context,
     List<String> existingUpdateIds,
     List<String> newInstallIds,
     List<String> trackOnlyUpdateIds,
-  ) {
-    final selection = BulkUpdateSelection(
-      updates: existingUpdateIds,
-      installs: newInstallIds,
-      tracked: trackOnlyUpdateIds,
-    );
-    final updates = selection.updates;
-    final installs = selection.installs;
-    final tracked = selection.tracked;
-    final items = <List<GeneratedFormItem>>[
-      if (updates.isNotEmpty)
-        [
-          GeneratedFormSwitch(
-            'updates',
-            label: tr('updateX', args: [plural('apps', updates.length).toLowerCase()]),
-            value: selection.updateDefault,
-          ),
-        ],
-      if (installs.isNotEmpty)
-        [
-          GeneratedFormSwitch(
-            'installs',
-            label: tr('installX', args: [plural('apps', installs.length).toLowerCase()]),
-            value: selection.installDefault,
-          ),
-        ],
-      if (tracked.isNotEmpty)
-        [
-          GeneratedFormSwitch(
-            'trackonlies',
-            label: tr('markXTrackOnlyAsUpdated', args: [plural('apps', tracked.length)]),
-            value: selection.trackedDefault,
-          ),
-        ],
-    ];
-    showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (ctx) => GeneratedFormModal(
-        title: tr('changeX', args: [plural('apps', selection.total).toLowerCase()]),
-        items: items,
-        validateValues: BulkUpdateSelection.hasSelection,
-      ),
-    ).then((values) {
+  ) async {
+    if (_bulkActionInProgress || appsProvider.areDownloadsRunning()) return;
+    _bulkActionInProgress = true;
+    try {
+      final selection = BulkUpdateSelection(
+        updates: existingUpdateIds,
+        installs: newInstallIds,
+        tracked: trackOnlyUpdateIds,
+      );
+      final updates = selection.updates;
+      final installs = selection.installs;
+      final tracked = selection.tracked;
+      final items = <List<GeneratedFormItem>>[
+        if (updates.isNotEmpty)
+          [
+            GeneratedFormSwitch(
+              'updates',
+              label: tr('updateX', args: [plural('apps', updates.length).toLowerCase()]),
+              value: selection.updateDefault,
+            ),
+          ],
+        if (installs.isNotEmpty)
+          [
+            GeneratedFormSwitch(
+              'installs',
+              label: tr('installX', args: [plural('apps', installs.length).toLowerCase()]),
+              value: selection.installDefault,
+            ),
+          ],
+        if (tracked.isNotEmpty)
+          [
+            GeneratedFormSwitch(
+              'trackonlies',
+              label: tr('markXTrackOnlyAsUpdated', args: [plural('apps', tracked.length)]),
+              value: selection.trackedDefault,
+            ),
+          ],
+      ];
+      final values = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (ctx) => GeneratedFormModal(
+          title: tr('changeX', args: [plural('apps', selection.total).toLowerCase()]),
+          items: items,
+          validateValues: BulkUpdateSelection.hasSelection,
+        ),
+      );
       if (values == null || !context.mounted) return;
       final selected = selection.selected(values);
-      _obtainApps(selected.toList(), context);
-    });
+      if (selected.isEmpty) return;
+      if (mounted) setState(() {});
+      await _obtainApps(selected.toList(), context);
+    } finally {
+      if (mounted) setState(() => _bulkActionInProgress = false);
+    }
   }
 
   void _applyPendingSearch() {
@@ -739,6 +734,7 @@ class AppsPageState extends State<AppsPage> {
     BuildContext context,
     Set<App> selectedApps, {
     bool classic = false,
+    bool showPrimaryActions = false,
   }) {
     final isPinned = selectedApps.where((e) => e.pinned).isNotEmpty;
     final isDisabled = selectedApps.where((e) => e.disabled).isNotEmpty;
@@ -782,7 +778,7 @@ class AppsPageState extends State<AppsPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!classic) optionTile(
+                  if (!classic || showPrimaryActions) optionTile(
                     icon: Icons.delete_outline,
                     label: tr('remove'),
                     onTap: () {
@@ -792,7 +788,7 @@ class AppsPageState extends State<AppsPage> {
                       );
                     },
                   ),
-                  if (!classic) optionTile(
+                  if (!classic || showPrimaryActions) optionTile(
                     icon: Icons.category_outlined,
                     label: tr('categorize'),
                     onTap: launchCategorizeDialogCallback(
@@ -1194,6 +1190,12 @@ class AppsPageState extends State<AppsPage> {
     );
   }
 
+  static final ButtonStyle _classicPanelIconStyle = IconButton.styleFrom(
+    padding: EdgeInsets.zero,
+    minimumSize: const Size(0, 48),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  );
+
   Widget _getClassicFilterButtonsRow(
     BuildContext context,
     List<AppInMemory> listedApps,
@@ -1202,10 +1204,31 @@ class AppsPageState extends State<AppsPage> {
     List<String> tracked,
   ) {
     final isFilterOff = filter.isIdenticalTo(neutralFilter, settingsProvider);
-    return Row(
-      children: [
-        _getSelectAllButton(context, listedApps),
-        Semantics(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final selecting = !_classicSelectionIntent && selectedAppIds.isEmpty;
+        final visible = listedApps.map((entry) => entry.app.id).toSet();
+        final count = selecting ? visible.length : visible.intersection(selectedAppIds).length;
+        final countSize = TextPainter(
+          text: TextSpan(
+            text: count.toString(),
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final minimumCellWidth = countSize.width + 30 > 48
+            ? countSize.width + 30
+            : 48.0;
+        countSize.dispose();
+        final showSecondary = constraints.maxWidth >= minimumCellWidth * 6;
+        final actions = _getClassicMainBottomButtons(
+          context, listedApps, updates, installs, tracked,
+          showPrimaryActionsInMore: !showSecondary,
+        );
+        final select = _getSelectAllButton(context, listedApps);
+        final search = Semantics(
           onLongPress: () => showFilterDialog(context),
           child: GestureDetector(
             excludeFromSemantics: true,
@@ -1217,28 +1240,54 @@ class AppsPageState extends State<AppsPage> {
               triggerMode: TooltipTriggerMode.manual,
               child: IconButton(
                 color: Theme.of(context).colorScheme.primary,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                onPressed: isFilterOff
-                    ? _openClassicSearch
-                    : clearSearchAndFilter,
-                icon: Icon(
-                  isFilterOff ? Icons.search_rounded : Icons.search_off_rounded,
-                ),
+                style: _classicPanelIconStyle,
+                onPressed: isFilterOff ? _openClassicSearch : clearSearchAndFilter,
+                icon: Icon(isFilterOff ? Icons.search_rounded : Icons.search_off_rounded),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 10),
-        const VerticalDivider(),
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: _getClassicMainBottomButtons(
-              context, listedApps, updates, installs, tracked,
-            ),
-          ),
-        ),
-      ],
+        );
+
+        Widget row(List<Widget> cells, {int? dividerAfter}) => Row(
+          children: [
+            for (var i = 0; i < cells.length; i++)
+              Expanded(
+                child: Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    cells[i],
+                    if (i == dividerAfter)
+                      PositionedDirectional(
+                        end: 0,
+                        top: 8,
+                        bottom: 8,
+                        child: IgnorePointer(
+                          child: ColoredBox(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                            child: const SizedBox(width: 1),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        );
+
+        if (constraints.maxWidth < minimumCellWidth * 4) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              row([select, search]),
+              row([actions.first, actions.last]),
+            ],
+          );
+        }
+        return row(
+          [select, search, actions.first, if (showSecondary) ...actions.sublist(1, 3), actions.last],
+          dividerAfter: 1,
+        );
+      },
     );
   }
 
@@ -1247,8 +1296,9 @@ class AppsPageState extends State<AppsPage> {
     List<AppInMemory> listedApps,
     List<String> updates,
     List<String> installs,
-    List<String> tracked,
-  ) {
+    List<String> tracked, {
+    required bool showPrimaryActionsInMore,
+  }) {
     final selecting = _classicSelectionIntent || selectedAppIds.isNotEmpty;
     final hasSelection = listedApps.any(
       (entry) => selectedAppIds.contains(entry.app.id),
@@ -1256,7 +1306,7 @@ class AppsPageState extends State<AppsPage> {
     final obtain = massObtainCallback(context, updates, installs, tracked);
     return [
       IconButton(
-        visualDensity: VisualDensity.compact,
+        style: _classicPanelIconStyle,
         onPressed: obtain == null
             ? null
             : () => _obtainClassicVisible(context, wasSelecting: selecting),
@@ -1266,7 +1316,7 @@ class AppsPageState extends State<AppsPage> {
         icon: const Icon(Icons.file_download_outlined),
       ),
       IconButton(
-        visualDensity: VisualDensity.compact,
+        style: _classicPanelIconStyle,
         onPressed: !hasSelection
             ? null
             : () {
@@ -1279,7 +1329,7 @@ class AppsPageState extends State<AppsPage> {
         icon: const Icon(Icons.delete_outline_outlined),
       ),
       IconButton(
-        visualDensity: VisualDensity.compact,
+        style: _classicPanelIconStyle,
         onPressed: !hasSelection
             ? null
             : () {
@@ -1292,13 +1342,18 @@ class AppsPageState extends State<AppsPage> {
         icon: const Icon(Icons.category_outlined),
       ),
       IconButton(
-        visualDensity: VisualDensity.compact,
+        style: _classicPanelIconStyle,
         onPressed: !hasSelection
             ? null
             : () {
                 final apps = _classicSelectedApps();
                 if (apps.isNotEmpty) {
-                  showMoreOptionsBottomSheet(context, apps, classic: true);
+                  showMoreOptionsBottomSheet(
+                    context,
+                    apps,
+                    classic: true,
+                    showPrimaryActions: showPrimaryActionsInMore,
+                  );
                 }
               },
         tooltip: tr('more'),
@@ -1330,14 +1385,28 @@ class AppsPageState extends State<AppsPage> {
         label: '$label ($count)',
         excludeSemantics: true,
         onTap: enabled ? toggle : null,
-        child: TextButton.icon(
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          onPressed: enabled ? toggle : null,
-          icon: Icon(
-            selecting ? Icons.select_all_outlined : Icons.deselect_outlined,
-            color: enabled ? Theme.of(context).colorScheme.primary : null,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 48),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          label: Text(count.toString()),
+          onPressed: enabled ? toggle : null,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  selecting ? Icons.select_all_outlined : Icons.deselect_outlined,
+                  size: 22,
+                  color: enabled ? Theme.of(context).colorScheme.primary : null,
+                ),
+                const SizedBox(width: 4),
+                Text(count.toString()),
+              ],
+            ),
+          ),
         ),
       );
     }
@@ -1655,13 +1724,11 @@ class AppsPageState extends State<AppsPage> {
     }
     final selectionActive = selectedAppIds.isNotEmpty ||
         (widget.classicPhoneLayout && _classicSelectionIntent);
-    final targetIds = widget.classicPhoneLayout
-        ? appListActionIds(
-            visibleIds: listedAppIdSet,
-            selectedIds: selectedAppIds,
-            selectionActive: selectionActive,
-          )
-        : selectionActive ? selectedAppIds : listedAppIdSet;
+    final targetIds = appListActionIds(
+      visibleIds: listedAppIdSet,
+      selectedIds: selectedAppIds,
+      selectionActive: selectionActive,
+    );
     final (
       existingUpdateIdsAllOrSelected,
       newInstallIdsAllOrSelected,
@@ -1728,6 +1795,38 @@ class AppsPageState extends State<AppsPage> {
           tooltip: tr('settings'),
         ),
     ];
+    final classicPanel = !settingsProvider.isTV &&
+            widget.classicPhoneLayout &&
+            appsProvider.apps.isNotEmpty
+        ? _getClassicFilterButtonsRow(
+            context,
+            listedApps,
+            existingUpdateIdsAllOrSelected,
+            newInstallIdsAllOrSelected,
+            trackOnlyUpdateIdsAllOrSelected,
+          )
+        : null;
+    final panelAtTop = settingsProvider.appActionsPosition == AppActionsPosition.top;
+
+    Widget panelWithDivider(Widget panel, {required bool aboveList}) {
+      final divider = Divider(
+        height: 1,
+        thickness: 1,
+        color: Theme.of(context).colorScheme.outlineVariant,
+      );
+      return Material(
+        color: Theme.of(context).colorScheme.surface,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!aboveList) divider,
+            panel,
+            if (aboveList) divider,
+          ],
+        ),
+      );
+    }
+
     final page = PopScope(
       canPop: !widget.isActive ||
           (selectedAppIds.isEmpty && !_selectionMode &&
@@ -1762,87 +1861,84 @@ class AppsPageState extends State<AppsPage> {
                     : () => showSelectedAppActions(),
               )
             : null,
-        persistentFooterButtons:
-            !settingsProvider.isTV &&
-                widget.classicPhoneLayout &&
-                appsProvider.apps.isNotEmpty
-            ? [
-                _getClassicFilterButtonsRow(
-                  context,
-                  listedApps,
-                  existingUpdateIdsAllOrSelected,
-                  newInstallIdsAllOrSelected,
-                  trackOnlyUpdateIdsAllOrSelected,
-                ),
-              ]
-            : null,
         body: SafeArea(
           top: widget.classicPhoneLayout,
           bottom: false,
           left: false,
           right: false,
-          child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-          child: RefreshIndicator(
-            key: refreshIndicatorKey,
-            onRefresh: refresh,
-            notificationPredicate: settingsProvider.useRefreshButton
-                ? (_) => false
-                : defaultScrollNotificationPredicate,
-            child: Scrollbar(
-              interactive: true,
-              controller: scrollController,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                controller: scrollController,
-                slivers: <Widget>[
-                  if (widget.classicPhoneLayout && appBarActions.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: appBarActions,
+          child: Column(
+            children: [
+              if (classicPanel != null && panelAtTop)
+                panelWithDivider(classicPanel, aboveList: true),
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                  child: RefreshIndicator(
+                    key: refreshIndicatorKey,
+                    onRefresh: refresh,
+                    notificationPredicate: settingsProvider.useRefreshButton
+                        ? (_) => false
+                        : defaultScrollNotificationPredicate,
+                    child: Scrollbar(
+                      interactive: true,
+                      controller: scrollController,
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        controller: scrollController,
+                        slivers: <Widget>[
+                          if (widget.classicPhoneLayout && appBarActions.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: appBarActions,
+                              ),
+                            )
+                          else if (!widget.classicPhoneLayout)
+                            CustomAppBar(
+                              title: tr('appsString'),
+                              actions: appBarActions,
+                            ),
+                          if (!widget.classicPhoneLayout && appsProvider.apps.isNotEmpty)
+                            _getSearchBarSliver(context, settingsProvider, listedApps),
+                          ?banner,
+                          if (widget.classicPhoneLayout && appsProvider.apps.isNotEmpty &&
+                              (_searchExpanded || !filter.isIdenticalTo(neutralFilter, settingsProvider)))
+                            _getClassicSearchSliver(),
+                          ..._getLoadingWidgets(context, appsProvider, listedApps),
+                          const _RefreshProgressBar(),
+                          _getDisplayedList(
+                            context,
+                            listedApps,
+                            groupBy,
+                            listedGroups,
+                            grouped,
+                            settingsProvider,
+                            appsProvider,
+                          ),
+                          if (!widget.classicPhoneLayout)
+                            SliverToBoxAdapter(
+                              child: SizedBox(
+                                height: MediaQuery.of(context).padding.bottom +
+                                    (settingsProvider.isTV
+                                        ? 160
+                                        : widget.showSettingsButton ||
+                                              selectedAppIds.isNotEmpty
+                                        ? 96
+                                        : 16),
+                              ),
+                            ),
+                        ],
                       ),
-                    )
-                  else if (!widget.classicPhoneLayout)
-                    CustomAppBar(
-                      title: tr('appsString'),
-                      actions: appBarActions,
                     ),
-                  if (!widget.classicPhoneLayout && appsProvider.apps.isNotEmpty)
-                    _getSearchBarSliver(context, settingsProvider, listedApps),
-                  ?banner,
-                  if (widget.classicPhoneLayout && appsProvider.apps.isNotEmpty &&
-                      (_searchExpanded || !filter.isIdenticalTo(neutralFilter, settingsProvider)))
-                    _getClassicSearchSliver(),
-                  ..._getLoadingWidgets(context, appsProvider, listedApps),
-                  const _RefreshProgressBar(),
-                  _getDisplayedList(
-                    context,
-                    listedApps,
-                    groupBy,
-                    listedGroups,
-                    grouped,
-                    settingsProvider,
-                    appsProvider,
                   ),
-                  if (!widget.classicPhoneLayout)
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: MediaQuery.of(context).padding.bottom +
-                            (settingsProvider.isTV
-                                ? 160
-                                : widget.showSettingsButton ||
-                                      selectedAppIds.isNotEmpty
-                                ? 96
-                                : 16),
-                      ),
-                    ),
-                ],
+                ),
               ),
-            ),
+              if (classicPanel != null && !panelAtTop)
+                panelWithDivider(classicPanel, aboveList: false),
+            ],
           ),
-        )),
+        ),
       ),
     );
     if (!widget.classicPhoneLayout || settingsProvider.isTV) return page;
@@ -1877,10 +1973,8 @@ class AppsPageState extends State<AppsPage> {
       if (selected.isNotEmpty) showMoreOptionsBottomSheet(context, selected, classic: true);
       return;
     }
-    final listedApps = context.read<AppsProvider>().getAppValues().toList();
-    final selectedApps = listedApps
-        .map((e) => e.app)
-        .where((a) => selectedAppIds.contains(a.id))
+    final selectedApps = _classicVisibleApps()
+        .where((app) => selectedAppIds.contains(app.id))
         .toSet();
     if (selectedApps.isNotEmpty) {
       showMoreOptionsBottomSheet(context, selectedApps);

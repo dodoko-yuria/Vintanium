@@ -748,6 +748,7 @@ class ActionListTile extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool autoPop;
+  final bool transparent;
   final BorderRadius? borderRadius;
 
   const ActionListTile({
@@ -757,6 +758,7 @@ class ActionListTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.autoPop = false,
+    this.transparent = false,
     this.borderRadius,
   });
 
@@ -769,6 +771,7 @@ class ActionListTile extends StatelessWidget {
       borderRadius: borderRadius?.topLeft.x ?? connectedTileBigRadius,
       shape: tileShape,
       child: ListTile(
+        tileColor: transparent ? Colors.transparent : null,
         leading: Icon(icon),
         title: Text(label),
         trailing: trailing,

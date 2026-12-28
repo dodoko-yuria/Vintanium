@@ -313,78 +313,55 @@ class _ImportSectionState extends State<ImportSection> {
 
   @override
   Widget build(BuildContext context) {
+    final tiles = <Widget>[
+      ActionListTile(
+        transparent: true,
+        icon: Icons.download_outlined,
+        label: tr('obtainiumImport'),
+        onTap: importInProgress ? null : () => _runObtainiumImport(context),
+      ),
+      if (context.read<SettingsProvider>().isTV && _downloadsSupported)
+        ActionListTile(
+          transparent: true,
+          icon: Icons.folder_open_outlined,
+          label: tr('importFromDownloads'),
+          onTap: importInProgress ? null : () => _runDownloadsImport(context),
+        ),
+      ActionListTile(
+        transparent: true,
+        icon: Icons.format_list_bulleted_outlined,
+        label: tr('importFromURLList'),
+        onTap: importInProgress
+            ? null
+            : () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
+                  builder: (_) => HybridSurface.wrapRoute(context, const ImportFromURLListPage()),
+                ),
+              ),
+      ),
+      ...context.read<SourceProvider>().massUrlSources.map(
+        (source) => ActionListTile(
+          transparent: true,
+          icon: Icons.cloud_download_outlined,
+          label: tr('importX', args: [source.name]),
+          onTap: importInProgress ? null : () => _runMassSourceImport(context, source),
+        ),
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacings.md,
       children: [
         if (importInProgress) const LinearProgressIndicator(),
-        ConnectedCard(
-          transparent: true,
-          flattenInHybrid: true,
-          isFirst: true,
-          isLast: true,
-          child: ActionListTile(
-            icon: Icons.download_outlined,
-            label: tr('obtainiumImport'),
-            onTap: importInProgress ? null : () => _runObtainiumImport(context),
-          ),
-        ),
-        if (context.read<SettingsProvider>().isTV && _downloadsSupported)
+        for (var i = 0; i < tiles.length; i++)
           ConnectedCard(
             transparent: true,
             flattenInHybrid: true,
-            isFirst: true,
-            isLast: true,
-            child: ActionListTile(
-              icon: Icons.folder_open_outlined,
-              label: tr('importFromDownloads'),
-              onTap: importInProgress
-                  ? null
-                  : () => _runDownloadsImport(context),
-            ),
+            isFirst: i == 0,
+            isLast: i == tiles.length - 1,
+            child: tiles[i],
           ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacings.xxs,
-          children: () {
-            final tiles = <Widget>[
-              ActionListTile(
-                icon: Icons.format_list_bulleted_outlined,
-                label: tr('importFromURLList'),
-                onTap: importInProgress
-                    ? null
-                    : () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          traversalEdgeBehavior: traversalEdgeBehaviorFor(
-                            context,
-                          ),
-                          builder: (_) => HybridSurface.wrapRoute(context, const ImportFromURLListPage()),
-                        ),
-                      ),
-              ),
-              ...context.read<SourceProvider>().massUrlSources.map(
-                (source) => ActionListTile(
-                  icon: Icons.cloud_download_outlined,
-                  label: tr('importX', args: [source.name]),
-                  onTap: importInProgress
-                      ? null
-                      : () => _runMassSourceImport(context, source),
-                ),
-              ),
-            ];
-            return <Widget>[
-              for (var i = 0; i < tiles.length; i++)
-                ConnectedCard(
-                  transparent: true,
-                  flattenInHybrid: true,
-                  isFirst: i == 0,
-                  isLast: i == tiles.length - 1,
-                  child: tiles[i],
-                ),
-            ];
-          }(),
-        ),
       ],
     );
   }

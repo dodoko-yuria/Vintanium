@@ -15,14 +15,14 @@ void main() {
         expect(selection.trackedDefault, isFalse);
     });
 
-    test('defaults to the first available group', () {
+    test('installs and tracked apps are never selected by default', () {
         final installs = BulkUpdateSelection(
             updates: const [],
             installs: ['install'],
             tracked: ['tracked'],
         );
         expect(installs.updateDefault, isFalse);
-        expect(installs.installDefault, isTrue);
+        expect(installs.installDefault, isFalse);
         expect(installs.trackedDefault, isFalse);
 
         final tracked = BulkUpdateSelection(
@@ -30,7 +30,9 @@ void main() {
             installs: const [],
             tracked: ['tracked'],
         );
-        expect(tracked.trackedDefault, isTrue);
+        expect(tracked.trackedDefault, isFalse);
+        expect(tracked.updateDefault, isFalse);
+        expect(tracked.installDefault, isFalse);
     });
 
     test('only includes selected groups and removes duplicates', () {
@@ -44,6 +46,7 @@ void main() {
         expect(selection.selected({'installs': true, 'trackonlies': true}), {'b', 'c'});
         expect(selection.selected({'updates': true}), {'a'});
         expect(selection.selected({}), isEmpty);
+        expect(selection.selected({'trackonlies': true}), {'c'});
         expect(BulkUpdateSelection.hasSelection({}), isFalse);
         expect(BulkUpdateSelection.hasSelection({'trackonlies': true}), isTrue);
     });

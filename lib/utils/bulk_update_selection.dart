@@ -25,8 +25,8 @@ class BulkUpdateSelection {
     int get total => updates.length + installs.length + tracked.length;
 
     bool get updateDefault => updates.isNotEmpty;
-    bool get installDefault => updates.isEmpty && installs.isNotEmpty;
-    bool get trackedDefault => updates.isEmpty && installs.isEmpty && tracked.isNotEmpty;
+    bool get installDefault => false;
+    bool get trackedDefault => false;
 
     static bool hasSelection(Map<String, dynamic> values) =>
             values['updates'] == true ||

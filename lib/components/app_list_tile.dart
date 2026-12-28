@@ -1164,27 +1164,14 @@ class _ClassicVersionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = appInMemory.app;
-    final theme = Theme.of(context);
     final highlight = settingsProvider.highlightTouchTargets;
     final version = _VersionLabel.installedVersionText(app);
     final changes = _VersionLabel.changesLabel(app, showChangesFn != null);
     final content = InkWell(
       onTap: showChangesFn,
-      splashFactory: highlight ? null : NoSplash.splashFactory,
       highlightColor: highlight ? null : Colors.transparent,
-      hoverColor: highlight ? null : Colors.transparent,
-      focusColor: highlight ? null : Colors.transparent,
       child: Container(
         width: (MediaQuery.sizeOf(context).width * 0.36).clamp(0.0, 180.0).toDouble(),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          color: highlight && showChangesFn != null
-              ? (theme.brightness == Brightness.light
-                        ? theme.primaryColor
-                        : theme.primaryColorLight)
-                    .withAlpha(theme.brightness == Brightness.light ? 20 : 40)
-              : null,
-        ),
         padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1302,18 +1289,6 @@ class _VersionLabel extends StatelessWidget {
     );
 
     if (showChangesFn != null) {
-      if (highlight) {
-        content = DecoratedBox(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(AppRadii.small),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: content,
-          ),
-        );
-      }
       final semanticLabel = [
         installedVersionText(app),
         changesLabel(app, true),
@@ -1326,6 +1301,7 @@ class _VersionLabel extends StatelessWidget {
         onTap: showChangesFn,
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadii.small),
+          highlightColor: highlight ? null : Colors.transparent,
           onTap: showChangesFn,
           child: content,
         ),

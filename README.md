@@ -1,4 +1,4 @@
-# ![Vintanium](./assets/graphics/icon_small.png) Vintanium
+# <img src="./assets/graphics/vintanium-readme.png" width="64" alt="Vintanium logo"> Vintanium
 
 Vintanium is an Android fork of [Obtainium](https://github.com/ImranR98/Obtainium) that installs and updates apps directly from their release sources. It keeps the classic phone navigation and app list, with a compact command bar for search, selection and bulk actions.
 

@@ -215,6 +215,7 @@ class _TvDropdownMenuState<T> extends State<TvDropdownMenu<T>> {
   @override
   Widget build(BuildContext context) {
     final isTV = context.select<SettingsProvider, bool>((p) => p.isTV);
+    final hybrid = !isTV && HybridSurface.of(context);
     final dropdown = DropdownMenu<T>(
       menuController: _menuController,
       controller: isTV ? _displayController : null,
@@ -232,8 +233,28 @@ class _TvDropdownMenuState<T> extends State<TvDropdownMenu<T>> {
         widget.onSelected?.call(value);
       },
       label: widget.label,
-      expandedInsets: widget.expandedInsets,
-      width: widget.width,
+      expandedInsets: hybrid ? EdgeInsets.zero : widget.expandedInsets,
+      width: hybrid ? null : widget.width,
+      inputDecorationTheme: hybrid
+          ? const InputDecorationThemeData(
+              filled: false,
+              fillColor: Colors.transparent,
+              contentPadding: AppPaddings.inputContent,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+            )
+          : null,
+      menuStyle: hybrid
+          ? (DropdownMenuTheme.of(context).menuStyle ?? const MenuStyle()).copyWith(
+              backgroundColor: WidgetStatePropertyAll(
+                Theme.of(context).colorScheme.surfaceContainer,
+              ),
+            )
+          : null,
       leadingIcon: widget.leadingIcon,
       menuHeight: widget.menuHeight,
       enabled: widget.enabled,
@@ -241,6 +262,7 @@ class _TvDropdownMenuState<T> extends State<TvDropdownMenu<T>> {
       // widget's own default (keyboard-focusable on desktop).
       requestFocusOnTap: isTV ? false : null,
     );
+    if (hybrid) return SizedBox(width: double.infinity, child: dropdown);
     if (!isTV || !widget.enabled) return dropdown;
     return Focus(
       focusNode: _focusNode,

@@ -272,7 +272,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _fieldTile(BuildContext context, Widget field) => ConnectedCard(
     flattenInHybrid: true,
-    hybridPadding: AppPaddings.rowHorizontal,
     color: Theme.of(context).colorScheme.surfaceContainerHighest,
     child: field,
   );
@@ -318,9 +317,17 @@ class _SettingsPageState extends State<SettingsPage> {
                   : _buildLandingList(context, sdk, showBgSection),
             ),
           ),
-          SliverToBoxAdapter(
-            child: SizedBox(height: MediaQuery.of(context).padding.bottom),
-          ),
+          if (settingsProvider.isTV)
+            SliverToBoxAdapter(
+              child: SizedBox(height: MediaQuery.of(context).padding.bottom),
+            )
+          else
+            const SliverSafeArea(
+              top: false,
+              left: false,
+              right: false,
+              sliver: SliverToBoxAdapter(child: SizedBox(height: AppSpacings.sm)),
+            ),
         ],
       ),
     ));
@@ -574,9 +581,17 @@ class _SettingsPageState extends State<SettingsPage> {
                     child: TvInitialFocus(child: childBuilder(ctx)),
                   ),
                 ),
-                SliverToBoxAdapter(
-                  child: SizedBox(height: MediaQuery.of(ctx).padding.bottom),
-                ),
+                if (sp.isTV)
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: MediaQuery.of(ctx).padding.bottom),
+                  )
+                else
+                  const SliverSafeArea(
+                    top: false,
+                    left: false,
+                    right: false,
+                    sliver: SliverToBoxAdapter(child: SizedBox(height: AppSpacings.sm)),
+                  ),
               ],
             ),
           )),
@@ -597,6 +612,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final children = <Widget>[
       SectionHeader(tr('backgroundChecks'), padding: _settingsSectionPadding),
       const CardTile(
+        flattenInHybrid: true,
         padding: AppPaddings.sliderTile,
         child: _UpdateIntervalSliderTile(),
       ),
@@ -846,6 +862,7 @@ class _SettingsPageState extends State<SettingsPage> {
             settingsProvider.skipBulkUpdateConfirmation = value,
       ),
       const CardTile(
+        flattenInHybrid: true,
         padding: AppPaddings.sliderTile,
         child: _MinimumUpdateAgeSliderTile(),
       ),

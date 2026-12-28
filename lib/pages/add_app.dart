@@ -927,7 +927,7 @@ class AddAppPageState extends State<AddAppPage> {
         shrinkWrap: !settingsProvider.isTV,
         slivers: <Widget>[
           CustomAppBar(
-            title: tr('addApp'),
+            title: tr(settingsProvider.isTV ? 'addApp' : 'add'),
             classic: !settingsProvider.isTV,
             automaticallyImplyLeading: widget.onAppAdded == null,
           ),
@@ -961,6 +961,16 @@ class AddAppPageState extends State<AddAppPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _classicInputRow(BuildContext context, Widget child) {
+    return Theme(
+      data: Theme.of(context).copyWith(
+        inputDecorationTheme: const InputDecorationThemeData(),
+        elevatedButtonTheme: const ElevatedButtonThemeData(),
+      ),
+      child: child,
     );
   }
 
@@ -1028,7 +1038,7 @@ class AddAppPageState extends State<AddAppPage> {
       },
     );
     if (!settingsProvider.isTV) {
-      return Row(
+      return _classicInputRow(context, Row(
         children: [
           Expanded(child: form),
           const SizedBox(width: 16),
@@ -1044,7 +1054,7 @@ class AddAppPageState extends State<AddAppPage> {
                   child: Text(tr('add')),
                 ),
         ],
-      );
+      ));
     }
     return Row(
       children: [
@@ -1121,7 +1131,7 @@ class AddAppPageState extends State<AddAppPage> {
       },
     );
     if (!isTV) {
-      return Row(
+      return _classicInputRow(context, Row(
         children: [
           Expanded(child: form),
           const SizedBox(width: 16),
@@ -1134,7 +1144,7 @@ class AddAppPageState extends State<AddAppPage> {
                   child: Text(tr('search')),
                 ),
         ],
-      );
+      ));
     }
     return Row(
       children: [

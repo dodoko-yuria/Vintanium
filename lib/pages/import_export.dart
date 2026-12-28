@@ -808,7 +808,6 @@ class _ExportSectionState extends State<ExportSection> {
             ),
             ConnectedCard(
               flattenInHybrid: true,
-              hybridPadding: AppPaddings.rowHorizontal,
               isFirst: false,
               isLast: true,
               child: TvDropdownMenu<String>(

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obtainium/components/ui_widgets.dart';
 import 'package:obtainium/providers/settings_provider.dart';
+import 'package:obtainium/theme.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -71,5 +72,45 @@ void main() {
             find.ancestor(of: find.text('Disabled row'), matching: find.byType(ListTile)),
         );
         expect(disabled.onTap, isNull);
+    });
+
+    testWidgets('hybrid dropdown uses a full-width transparent field and an opaque menu', (tester) async {
+        final scheme = ColorScheme.fromSeed(seedColor: Colors.teal);
+        String? selected;
+        await tester.pumpWidget(
+            ChangeNotifierProvider(
+                create: (_) => SettingsProvider(),
+                child: MaterialApp(
+                    theme: buildObtainiumTheme(scheme, null),
+                    home: Scaffold(
+                        body: HybridSurface(
+                            enabled: true,
+                            child: TvDropdownMenu<String>(
+                                initialSelection: 'first',
+                                label: const Text('Choice'),
+                                dropdownMenuEntries: const [
+                                    DropdownMenuEntry(value: 'first', label: 'First'),
+                                    DropdownMenuEntry(value: 'second', label: 'Second'),
+                                ],
+                                onSelected: (value) => selected = value,
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        );
+
+        final dropdown = tester.widget<DropdownMenu<String>>(find.byType(DropdownMenu<String>));
+        final decoration = dropdown.inputDecorationTheme!;
+        expect(decoration.filled, isFalse);
+        expect(decoration.focusedBorder, InputBorder.none);
+        expect(dropdown.menuStyle!.backgroundColor!.resolve({}), scheme.surfaceContainer);
+        final rect = tester.getRect(find.byType(DropdownMenu<String>));
+        expect(rect.width, tester.getSize(find.byType(Scaffold)).width);
+        await tester.tapAt(Offset(rect.left + 2, rect.center.dy));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Second'));
+        await tester.pumpAndSettle();
+        expect(selected, 'second');
     });
 }

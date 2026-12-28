@@ -174,7 +174,7 @@
     "couldNotExtractArchive": "Не удалось распаковать загруженный архив",
     "couldNotGetIdFromApk": "Не удалось получить ID из APK",
     "crowdsourcedConfigsLabel": "Конфигурации приложений, созданные пользователями (используйте на свой страх и риск)",
-    "crowdsourcedConfigsShort": "Конфигураций приложений от сообщества",
+    "crowdsourcedConfigsShort": "Краудсорсинг конфигураций приложений",
     "cscCode": "Код CSC",
     "custom": "Индивидуальный",
     "customLinkFilterRegex": "Фильтр ссылок на APK (регулярное выражение, по умолчанию: «.apk$»)",

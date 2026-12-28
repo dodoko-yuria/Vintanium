@@ -1,4 +1,4 @@
-name: VG-001 debug build
+name: VG-001 build and preview release
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - vg-001-build
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -30,43 +32,56 @@ jobs:
             "$sdkmanager" "platforms;android-37"
           fi
           "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
-      - name: Flutter version
-        run: flutter --version
+      - name: Check changed lines
+        run: git diff --check 8d070777d2faf9b6d7a188113055194642fd3184 HEAD
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze
-        id: analyze
-        continue-on-error: true
         run: flutter analyze --no-pub
       - name: Test
-        id: test
-        continue-on-error: true
         run: flutter test --no-pub
       - name: Build normal debug APK
-        id: build
-        continue-on-error: true
         run: flutter build apk --debug --flavor normal
       - name: Verify APK identifier and checksum
-        if: steps.build.outcome == 'success'
         run: |
           apk=build/app/outputs/flutter-apk/app-normal-debug.apk
           appid="$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk")"
           echo "Application ID: $appid"
           test "$appid" = dev.imranr.obtainium.debug
-          sha256sum "$apk" > build/app/outputs/flutter-apk/SHA256SUMS.txt
-      - name: Check whitespace
-        if: always()
-        run: git diff --check 8d070777d2faf9b6d7a188113055194642fd3184 HEAD
+          mkdir -p release
+          cp "$apk" release/Vintanium-VG-001-debug.apk
+          cd release
+          sha256sum Vintanium-VG-001-debug.apk > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
       - name: Upload debug APK
-        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: vintanium-normal-debug
-          path: |
-            build/app/outputs/flutter-apk/app-normal-debug.apk
-            build/app/outputs/flutter-apk/SHA256SUMS.txt
+          name: vintanium-vg-001-debug
+          path: release/*
           if-no-files-found: error
           retention-days: 7
-      - name: Report verification failures
-        if: always() && (steps.analyze.outcome != 'success' || steps.test.outcome != 'success' || steps.build.outcome != 'success')
-        run: exit 1
+      - name: Publish preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=vg-001-preview.1
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "Tag $tag already exists; refusing to replace it."
+            exit 1
+          fi
+          cat > "$RUNNER_TEMP/vg-001-notes.md" <<'NOTES'
+          Предварительный выпуск VG-001.
+
+          - Классическая нижняя навигация на телефонах.
+          - Сохранение состояния вкладок и переходов.
+          - Анализ Flutter и автоматические тесты выполнены в GitHub Actions.
+
+          APK собрана в режиме debug и подписана отладочным ключом CI.
+          Идентификатор приложения: dev.imranr.obtainium.debug.
+          При смене отладочного ключа может потребоваться переустановка.
+          Для постоянных обновлений нужна отдельная release-подпись.
+          Контрольная сумма находится в SHA256SUMS.txt.
+          NOTES
+          gh release create "$tag" release/Vintanium-VG-001-debug.apk release/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Vintanium VG-001 Preview" --notes-file "$RUNNER_TEMP/vg-001-notes.md"

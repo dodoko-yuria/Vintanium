@@ -15,6 +15,7 @@ import 'package:obtainium/core/logging/app_logger.dart';
 import 'package:obtainium/providers/document_tree_bridge.dart';
 import 'package:obtainium/providers/source_provider.dart';
 import 'package:obtainium/services/dcl_support.dart';
+import 'package:obtainium/utils/vintanium_identity.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -100,7 +101,7 @@ class SettingsProvider with ChangeNotifier {
   double? _getDouble(String key) => _get<double>(key);
   String? _getString(String key) => _get<String>(key);
 
-  final String sourceUrl = obtainiumUrl;
+  final String sourceUrl = vintaniumRepositoryUrl;
 
   /// Platform properties that are stable for the process lifetime but expensive
   /// to fetch (platform channel round-trips). Cached across all provider instances.

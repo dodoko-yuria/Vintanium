@@ -62,14 +62,12 @@ bool isEditingTextField() {
 class TvTextFieldFocus extends StatefulWidget {
   final Widget child;
   final FocusNode textFocusNode;
-  final double borderRadius;
   final bool autofocus;
 
   const TvTextFieldFocus({
     super.key,
     required this.child,
     required this.textFocusNode,
-    this.borderRadius = 4,
     this.autofocus = false,
   });
 
@@ -142,21 +140,26 @@ class _TvTextFieldFocusState extends State<TvTextFieldFocus> {
         },
         child: ListenableBuilder(
           listenable: _outerFocus,
-          builder: (context, child) => Container(
-            decoration: _outerFocus.hasFocus && !_activated
-                ? BoxDecoration(
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.primary,
-                      width: 2,
-                    ),
-                    borderRadius: BorderRadius.circular(widget.borderRadius),
-                  )
-                : null,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(widget.borderRadius),
+          builder: (context, child) {
+            final theme = Theme.of(context);
+            final focused = _outerFocus.hasFocus && !_activated;
+            return Theme(
+              data: focused
+                  ? theme.copyWith(
+                      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+                        enabledBorder: UnderlineInputBorder(
+                          borderRadius: BorderRadius.zero,
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.primary,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    )
+                  : theme,
               child: ExcludeFocus(excluding: !_activated, child: widget.child),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -270,6 +273,8 @@ class _GeneratedFormState extends State<GeneratedForm> {
     return TypeAheadField<String>(
       controller: ctrl,
       builder: (context, controller, focusNode) {
+        final separateLabel = formItem.password || formItem.helpUrl != null;
+        final label = tr(formItem.label) + (_isFieldRequired(formItem) ? ' *' : '');
         final textField = TextFormField(
           controller: ctrl,
           focusNode: focusNode,
@@ -286,16 +291,21 @@ class _GeneratedFormState extends State<GeneratedForm> {
               _scheduleRevalidation();
             });
           },
-          decoration: widget.classic
+          decoration: separateLabel
               ? InputDecoration(
-                  helperText: tr(formItem.label) + (_isFieldRequired(formItem) ? ' *' : ''),
                   hintText: formItem.hint,
-                  suffixIcon: formItem.suffixIcon ?? _buildHelpSuffixIcon(formItem.helpUrl),
+                  suffixIcon: formItem.suffixIcon,
+                )
+              : widget.classic
+              ? InputDecoration(
+                  helperText: label,
+                  hintText: formItem.hint,
+                  suffixIcon: formItem.suffixIcon,
                 )
               : _fieldDecoration(
-                  labelText: tr(formItem.label) + (_isFieldRequired(formItem) ? ' *' : ''),
+                  labelText: label,
                   hintText: formItem.hint,
-                  suffixIcon: formItem.suffixIcon ?? _buildHelpSuffixIcon(formItem.helpUrl),
+                  suffixIcon: formItem.suffixIcon,
                 ),
           minLines: formItem.max <= 1 ? null : formItem.max,
           maxLines: formItem.max <= 1 ? 1 : formItem.max,
@@ -313,16 +323,32 @@ class _GeneratedFormState extends State<GeneratedForm> {
             return null;
           },
         );
+        final field = separateLabel
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: ExcludeSemantics(child: Text(label))),
+                      if (formItem.helpUrl != null)
+                        _buildHelpSuffixIcon(formItem.helpUrl)!,
+                    ],
+                  ),
+                  Semantics(label: label, child: textField),
+                ],
+              )
+            : textField;
         if (context.read<SettingsProvider>().isTV) {
           return TvTextFieldFocus(
             textFocusNode: focusNode,
             autofocus:
                 widget.autofocusFirstTextField &&
                 formItem.key == _firstTextFieldKey,
-            child: textField,
+            child: field,
           );
         }
-        return textField;
+        return field;
       },
       itemBuilder: (context, value) {
         return ListTile(title: Text(value));
@@ -858,11 +884,12 @@ class _GeneratedFormState extends State<GeneratedForm> {
     }
 
     if (widget.tileMode) {
-      bool isFieldRow(int r) =>
-          visibleRows[r].isNotEmpty &&
-          (visibleRows[r][0] is GeneratedFormTextField ||
-              visibleRows[r][0] is GeneratedFormDropdown ||
-              visibleRows[r][0] is GeneratedFormSlider);
+      bool hasTextField(int r) =>
+          visibleRows[r].any((item) => item is GeneratedFormTextField);
+      bool isFieldRow(int r) => visibleRows[r].any(
+        (item) => item is GeneratedFormTextField ||
+            item is GeneratedFormDropdown || item is GeneratedFormSlider,
+      );
       bool isSubFormRow(int r) =>
           visibleRows[r].isNotEmpty &&
           visibleRows[r][0] is GeneratedFormSubForm;
@@ -877,7 +904,8 @@ class _GeneratedFormState extends State<GeneratedForm> {
         } else {
           rawTiles.add(
             ConnectedCard(
-              flattenInHybrid: !isFieldRow(r),
+              flattenInHybrid: true,
+              transparent: hasTextField(r),
               padding: isFieldRow(r) && HybridSurface.isActive(context)
                   ? AppPaddings.rowHorizontal : EdgeInsets.zero,
               isFirst: widget.joinedTiles ? r == 0 || isHeaderRow(r - 1) : true,

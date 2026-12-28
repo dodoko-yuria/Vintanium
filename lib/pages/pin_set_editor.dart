@@ -91,8 +91,8 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
                     _introCard(context),
                     const SizedBox(height: AppSpacings.lg),
                     ConnectedCard(
+                      transparent: true,
                       padding: HybridSurface.isActive(context) ? AppPaddings.rowHorizontal : EdgeInsets.zero,
-                      color: colorScheme.surfaceContainerHighest,
                       child: _tvTextFieldFocus(
                         context,
                         _labelFocusNode,
@@ -248,9 +248,11 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
             spacing: AppSpacings.connectedGap,
             children: [
               ConnectedCard(
+                transparent: true,
                 isFirst: true,
                 isLast: false,
-                color: colorScheme.surfaceContainerHighest,
+                padding: HybridSurface.isActive(context)
+                    ? AppPaddings.rowHorizontal : EdgeInsets.zero,
                 child: Row(
                   children: [
                     Expanded(
@@ -405,6 +407,7 @@ class _PinSetEditorPageState extends State<PinSetEditorPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('pastePem')),
+        scrollable: true,
         content: TextField(
           controller: controller,
           autofocus: true,

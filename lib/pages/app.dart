@@ -755,7 +755,6 @@ class _AppPageState extends State<AppPage> {
     EdgeInsetsGeometry? padding,
   }) {
     final sectionPadding = padding ?? AppPaddings.cardInner;
-    final resolvedPadding = sectionPadding.resolve(Directionality.of(context));
     return SliverToBoxAdapter(
       child: Padding(
         padding: _hybrid ? EdgeInsets.zero : AppPaddings.page,
@@ -764,7 +763,7 @@ class _AppPageState extends State<AppPage> {
           isFirst: isFirst,
           isLast: isLast,
           padding: _hybrid && padding == null
-              ? EdgeInsets.only(top: resolvedPadding.top, bottom: resolvedPadding.bottom)
+              ? EdgeInsets.zero
               : sectionPadding,
           child: Column(
             crossAxisAlignment: _hybrid ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
@@ -1094,7 +1093,9 @@ class _AppPageState extends State<AppPage> {
             ),
         ],
       ),
-      const SliverToBoxAdapter(child: SizedBox(height: AppSpacings.xs)),
+      SliverToBoxAdapter(
+        child: SizedBox(height: _hybrid ? AppSpacings.sm : AppSpacings.xs),
+      ),
       _buildSection(
         false,
         true,
@@ -1211,7 +1212,9 @@ class _AppPageState extends State<AppPage> {
     if (certs) {
       final a = app!;
       widgets.addAll([
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacings.xs)),
+        SliverToBoxAdapter(
+          child: SizedBox(height: _hybrid ? AppSpacings.sm : AppSpacings.xs),
+        ),
         _buildSection(
           false,
           !hasAssets,
@@ -1232,11 +1235,13 @@ class _AppPageState extends State<AppPage> {
     }
     if (hasAssets) {
       widgets.addAll([
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacings.xs)),
+        SliverToBoxAdapter(
+          child: SizedBox(height: _hybrid ? AppSpacings.sm : AppSpacings.xs),
+        ),
         _buildSection(
           false,
           true,
-          padding: const EdgeInsets.all(0),
+          padding: _hybrid ? AppPaddings.rowHorizontal : const EdgeInsets.all(0),
           children: [
             Align(
               alignment: _hybrid ? Alignment.centerLeft : Alignment.center,
@@ -1507,7 +1512,9 @@ class _AppPageState extends State<AppPage> {
               SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacings.lg, vertical: 12,
+                  ),
                   child: _buildActionsContent(
                     app, appsProvider, settingsProvider, source,
                     showAppWebpageFinal, isVersionDetectionStandard, trackOnly,

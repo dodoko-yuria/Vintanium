@@ -52,16 +52,30 @@ ThemeData buildObtainiumTheme(
     overlayColor: focusOverlay(colorScheme.onPrimary.withValues(alpha: 0.4)),
   );
 
-  const inputDecoration = InputDecorationThemeData(
-    filled: true,
-    fillColor: null,
-    contentPadding: AppPaddings.inputContent,
-    border: InputBorder.none,
-    enabledBorder: InputBorder.none,
-    focusedBorder: InputBorder.none,
-    errorBorder: InputBorder.none,
-    focusedErrorBorder: InputBorder.none,
-    disabledBorder: InputBorder.none,
+  final inputDecoration = InputDecorationThemeData(
+    filled: false,
+    fillColor: Colors.transparent,
+    border: const UnderlineInputBorder(borderRadius: BorderRadius.zero),
+    enabledBorder: UnderlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: BorderSide(color: colorScheme.outline),
+    ),
+    focusedBorder: UnderlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: BorderSide(color: colorScheme.primary, width: 2),
+    ),
+    errorBorder: UnderlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: BorderSide(color: colorScheme.error),
+    ),
+    focusedErrorBorder: UnderlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: BorderSide(color: colorScheme.error, width: 2),
+    ),
+    disabledBorder: UnderlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: BorderSide(color: colorScheme.onSurface.withValues(alpha: 0.38)),
+    ),
   );
 
   return ThemeData(

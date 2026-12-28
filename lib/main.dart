@@ -359,7 +359,7 @@ class _ObtainiumState extends State<Obtainium> {
         };
 
         return MaterialApp(
-          title: 'Obtainium',
+          title: 'Vintanium',
           navigatorKey: appNavigatorKey,
           localizationsDelegates: [
             ...context.localizationDelegates,

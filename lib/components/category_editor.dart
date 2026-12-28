@@ -266,6 +266,7 @@ class _CategoryEditorSheetState extends State<_CategoryEditorSheet> {
               ),
               const SizedBox(height: 16),
               ConnectedCard(
+                transparent: true,
                 child: () {
                   final isTV = context.read<SettingsProvider>().isTV;
                   final field = TextField(
@@ -281,7 +282,6 @@ class _CategoryEditorSheetState extends State<_CategoryEditorSheet> {
                   return isTV
                       ? TvTextFieldFocus(
                           textFocusNode: _nameFocus,
-                          borderRadius: AppRadii.medium,
                           child: field,
                         )
                       : field;

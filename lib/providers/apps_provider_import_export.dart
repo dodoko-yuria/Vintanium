@@ -310,9 +310,10 @@ class ExportSchema {
     final schemaVersion = json['schemaVersion'] as int? ?? 1;
     if (schemaVersion > currentExportSchemaVersion) {
       throw FormatException(
-        'Export was created by a newer version of Obtainium '
-        '(schema v$schemaVersion, current is v$currentExportSchemaVersion). '
-        'Please update Obtainium to import this file.',
+        tr(
+          'exportSchemaTooNew',
+          args: [schemaVersion.toString(), currentExportSchemaVersion.toString()],
+        ),
       );
     }
     return ExportSchema(

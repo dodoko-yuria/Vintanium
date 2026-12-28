@@ -407,7 +407,9 @@ class AppsPageState extends State<AppsPage> {
         return TvInitialFocus(
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              padding: EdgeInsets.fromLTRB(
+                16, 0, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom,
+              ),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -861,7 +863,7 @@ class AppsPageState extends State<AppsPage> {
     final urls = buf.toString().trimRight();
     unawaited(
       SharePlus.instance.share(
-        ShareParams(text: urls, subject: 'Obtainium - ${tr('appsString')}'),
+        ShareParams(text: urls, subject: 'Vintanium - ${tr('appsString')}'),
       ),
     );
   }
@@ -877,7 +879,7 @@ class AppsPageState extends State<AppsPage> {
       SharePlus.instance.share(
         ShareParams(
           text: buf.toString(),
-          subject: 'Obtainium - ${tr('appsString')}',
+          subject: 'Vintanium - ${tr('appsString')}',
         ),
       ),
     );
@@ -1419,17 +1421,21 @@ class AppsPageState extends State<AppsPage> {
                 trailing: trailing,
                 hintText: tr('search'),
               )
-            : SearchBar(
-                controller: searchController,
-                hintText: tr('search'),
-                padding: const WidgetStatePropertyAll(
-                  AppPaddings.pageHorizontal,
-                ),
-                leading: const Icon(Icons.search_rounded),
-                trailing: trailing,
-                onChanged: (value) {
-                  onSearchChanged(value);
-                },
+            : Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: searchController,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: tr('search'),
+                        prefixIcon: const Icon(Icons.search_rounded),
+                      ),
+                      onChanged: onSearchChanged,
+                    ),
+                  ),
+                  ...trailing,
+                ],
               ),
       ),
     );
@@ -2125,7 +2131,6 @@ class _TVSearchBarState extends State<_TVSearchBar> {
       children: [
         TvTextFieldFocus(
           textFocusNode: _textFocus,
-          borderRadius: AppRadii.xlarge,
           child: TextField(
             focusNode: _textFocus,
             controller: widget.controller,
@@ -2133,9 +2138,6 @@ class _TVSearchBarState extends State<_TVSearchBar> {
             decoration: InputDecoration(
               hintText: widget.hintText,
               prefixIcon: const Icon(Icons.search_rounded),
-              border: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(28)),
-              ),
             ),
           ),
         ),

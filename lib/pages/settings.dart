@@ -129,7 +129,7 @@ class _SettingsPageState extends State<SettingsPage> {
       return picked != null;
     }
     final Map<ColorSwatch<Object>, String> colorsNameMap =
-        <ColorSwatch<Object>, String>{obtainiumSwatch: 'Obtainium'};
+        <ColorSwatch<Object>, String>{obtainiumSwatch: 'Vintanium'};
     return ColorPicker(
       color: settingsProvider.themeColor,
       onColorChanged: (Color color) {
@@ -444,7 +444,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 _settingsRow(
                   context,
                   icon: Icons.help_outline_rounded,
-                  title: tr('wiki'),
+                  title: '${tr('wiki')} · Obtainium',
                   trailingIcon: Icons.open_in_new,
                   trailingIconSize: 20,
                   onTap: () => _openExternalUrl(

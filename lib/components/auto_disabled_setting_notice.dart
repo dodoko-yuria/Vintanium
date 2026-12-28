@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obtainium/models/app.dart';
+import 'package:obtainium/components/hybrid_surface.dart';
 import 'package:obtainium/models/version_plan.dart';
 import 'package:obtainium/theme.dart';
 
@@ -71,16 +72,20 @@ class _AutoDisabledSettingRow extends StatelessWidget {
     final hasActions = onTurnOn != null || onKeepOff != null;
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacings.sm),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacings.md,
-        AppSpacings.sm,
-        AppSpacings.md,
-        AppSpacings.xs,
-      ),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadii.small),
-      ),
+      padding: HybridSurface.of(context)
+          ? const EdgeInsets.symmetric(vertical: AppSpacings.sm)
+          : const EdgeInsets.fromLTRB(
+              AppSpacings.md,
+              AppSpacings.sm,
+              AppSpacings.md,
+              AppSpacings.xs,
+            ),
+      decoration: HybridSurface.of(context)
+          ? null
+          : BoxDecoration(
+              color: cs.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(AppRadii.small),
+            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

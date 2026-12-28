@@ -967,7 +967,6 @@ class AddAppPageState extends State<AddAppPage> {
   Widget _classicInputRow(BuildContext context, Widget child) {
     return Theme(
       data: Theme.of(context).copyWith(
-        inputDecorationTheme: const InputDecorationThemeData(),
         elevatedButtonTheme: const ElevatedButtonThemeData(),
       ),
       child: child,

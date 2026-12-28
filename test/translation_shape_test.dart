@@ -46,6 +46,28 @@ void main() {
     }
   });
 
+  test('app branding and import messages are present in every locale', () {
+    final dir = Directory('assets/translations');
+    for (final file in dir.listSync().whereType<File>()) {
+      final name = file.uri.pathSegments.last;
+      if (!name.endsWith('.json') || name.startsWith('package')) continue;
+      final locale = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      expect(locale['failedToImport'], isA<String>(), reason: name);
+      final message = locale['exportSchemaTooNew'] as String;
+      expect('{}'.allMatches(message).length, 2, reason: name);
+      for (final entry in locale.entries) {
+        if (entry.key == 'documentationLinksNote' || entry.value is! String) {
+          continue;
+        }
+        expect(
+          (entry.value as String).toLowerCase().contains('obtainium'),
+          isFalse,
+          reason: '$name: ${entry.key}',
+        );
+      }
+    }
+  });
+
   test('the aggregated error cap resolves in a locale with plural forms', () {
     Localization.load(
       const Locale('de'),

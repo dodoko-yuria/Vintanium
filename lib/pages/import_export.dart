@@ -136,9 +136,7 @@ class _ImportFromURLListPageState extends State<ImportFromURLListPage> {
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: HybridSurface.isActive(context) ? 16 : 0),
                           child: ConnectedCard(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
+                          transparent: true,
                           child: () {
                             final field = TextFormField(
                               focusNode: _urlListFocus,
@@ -158,7 +156,6 @@ class _ImportFromURLListPageState extends State<ImportFromURLListPage> {
                             return context.read<SettingsProvider>().isTV
                                 ? TvTextFieldFocus(
                                     textFocusNode: _urlListFocus,
-                                    borderRadius: AppRadii.large,
                                     child: field,
                                   )
                                 : field;
@@ -771,9 +768,11 @@ class _ExportSectionState extends State<ExportSection> {
               ),
             ),
             ConnectedCard(
+              transparent: true,
               isFirst: false,
               isLast: false,
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              padding: HybridSurface.isActive(context)
+                  ? AppPaddings.rowHorizontal : EdgeInsets.zero,
               child: () {
                 final field = TextFormField(
                   focusNode: _fileNameFocus,
@@ -781,7 +780,6 @@ class _ExportSectionState extends State<ExportSection> {
                   decoration: InputDecoration(
                     labelText: tr('autoExportFileName'),
                     hintText: tr('obtainiumExportHyphenatedLowercase'),
-                    border: InputBorder.none,
                   ),
                   onChanged: (value) =>
                       settingsProvider.autoExportFileName = value,
@@ -789,7 +787,6 @@ class _ExportSectionState extends State<ExportSection> {
                 return settingsProvider.isTV
                     ? TvTextFieldFocus(
                         textFocusNode: _fileNameFocus,
-                        borderRadius: AppRadii.medium,
                         child: field,
                       )
                     : field;

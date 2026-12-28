@@ -28,6 +28,8 @@ class AppsPage extends StatefulWidget {
     this.onAppSelected,
     this.selectedAppId,
     this.onSelectionChanged,
+    this.showSettingsButton = true,
+    this.isActive = true,
   });
 
   /// In a two-pane layout, called when the user taps an app (instead of pushing
@@ -44,6 +46,8 @@ class AppsPage extends StatefulWidget {
   /// selected. The parent shell uses this to morph the FAB between "Add" and
   /// "Actions".
   final void Function(bool hasSelection)? onSelectionChanged;
+  final bool showSettingsButton;
+  final bool isActive;
 
   @override
   State<AppsPage> createState() => AppsPageState();
@@ -103,6 +107,14 @@ class AppsPageState extends State<AppsPage> {
     selectedAppIds.clear();
     setState(() {});
     widget.onSelectionChanged?.call(selectedAppIds.isNotEmpty);
+  }
+
+  void clearSelectionForNavigation() {
+    if (_selectionMode) {
+      toggleSelectionMode();
+    } else if (selectedAppIds.isNotEmpty) {
+      clearSelected();
+    }
   }
 
   void selectThese(List<App> apps) {
@@ -1280,9 +1292,9 @@ class AppsPageState extends State<AppsPage> {
     }
 
     return PopScope(
-      canPop: selectedAppIds.isEmpty && !_selectionMode,
+      canPop: !widget.isActive || (selectedAppIds.isEmpty && !_selectionMode),
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        if (didPop || !widget.isActive) return;
         // The first BACK while editing dismisses the keyboard only.
         if (isEditingTextField()) return;
         if (_selectionMode) {
@@ -1352,13 +1364,14 @@ class AppsPageState extends State<AppsPage> {
                                   tooltip: tr('cancel'),
                                 ),
                         ),
-                      IconButton(
-                        onPressed: () {
-                          NavHelper.pushSettingsPage(context);
-                        },
-                        icon: const Icon(Icons.settings_outlined),
-                        tooltip: tr('settings'),
-                      ),
+                      if (widget.showSettingsButton)
+                        IconButton(
+                          onPressed: () {
+                            NavHelper.pushSettingsPage(context);
+                          },
+                          icon: const Icon(Icons.settings_outlined),
+                          tooltip: tr('settings'),
+                        ),
                     ],
                   ),
                   if (appsProvider.apps.isNotEmpty)
@@ -1387,7 +1400,12 @@ class AppsPageState extends State<AppsPage> {
                     child: SizedBox(
                       height:
                           MediaQuery.of(context).padding.bottom +
-                          (settingsProvider.isTV ? 160 : 96),
+                          (settingsProvider.isTV
+                              ? 160
+                              : widget.showSettingsButton ||
+                                    selectedAppIds.isNotEmpty
+                              ? 96
+                              : 16),
                     ),
                   ),
                 ],

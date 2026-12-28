@@ -8,8 +8,11 @@ import 'package:obtainium/components/dcl_warning_dialog.dart';
 import 'package:obtainium/components/generated_form_renderer.dart';
 import 'package:obtainium/components/ui_widgets.dart';
 import 'package:obtainium/custom_errors.dart';
+import 'package:obtainium/pages/add_app.dart';
 import 'package:obtainium/pages/app.dart';
 import 'package:obtainium/pages/apps.dart';
+import 'package:obtainium/pages/import_export.dart';
+import 'package:obtainium/pages/settings.dart';
 import 'package:obtainium/providers/apps_provider.dart';
 import 'package:obtainium/core/logging/app_logger.dart';
 import 'package:obtainium/providers/settings_provider.dart';
@@ -37,6 +40,8 @@ class _HomePageState extends State<HomePage> {
   bool _providersInitialized = false;
 
   final GlobalKey<AppsPageState> appsPageKey = GlobalKey<AppsPageState>();
+  final GlobalKey<ClassicNavigationState> _navigationKey =
+      GlobalKey<ClassicNavigationState>();
   String? selectedAppId;
   bool appsSelecting = false;
 
@@ -94,8 +99,10 @@ class _HomePageState extends State<HomePage> {
     NavHelper.pushAddAppPage(context, initialUrl: initialUrl);
   }
 
-  void pushSettings() {
-    NavHelper.pushSettingsPage(context);
+  void onAppAdded(String appId) {
+    if (!mounted) return;
+    appsPageKey.currentState?.clearSelectionForNavigation();
+    NavHelper.pushAppPage(context, appId);
   }
 
   Future<void> showWelcomeDialogs() async {
@@ -203,6 +210,14 @@ class _HomePageState extends State<HomePage> {
         interval: const Duration(milliseconds: 100),
         maxAttempts: 50,
       );
+      if (!mounted) return;
+      final navigation = _navigationKey.currentState;
+      if (navigation != null && navigation.selectedIndex != 0) {
+        navigation.selectTab(0);
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (!mounted) return;
+      appsPageKey.currentState?.clearSelectionForNavigation();
       appsPageKey.currentState?.openAppById(appId);
     }
 
@@ -378,6 +393,7 @@ class _HomePageState extends State<HomePage> {
     final layoutWidth = MediaQuery.sizeOf(context).width;
     final useLargeScreen = isTV || layoutWidth >= 840;
     final useTwoPane = useLargeScreen && !settingsProvider.alwaysUsePhoneLayout;
+    final showTabs = !isTV && !useTwoPane;
 
     final detailPane =
         selectedAppId != null &&
@@ -394,11 +410,13 @@ class _HomePageState extends State<HomePage> {
             message: tr('selectAppForDetails'),
           );
 
-    final appsPage = AppsPage(
+    Widget buildAppsPage(bool isActive) => AppsPage(
       key: appsPageKey,
       onAppSelected: useTwoPane ? selectApp : null,
-      selectedAppId: selectedAppId,
+      selectedAppId: useTwoPane ? selectedAppId : null,
       onSelectionChanged: setAppsSelecting,
+      showSettingsButton: !showTabs,
+      isActive: isActive,
     );
 
     void onAddPressed() {
@@ -456,7 +474,7 @@ class _HomePageState extends State<HomePage> {
             flex: isTV ? 3 : 2,
             child: Scaffold(
               backgroundColor: Colors.transparent,
-              body: appsPage,
+              body: buildAppsPage(true),
               floatingActionButton: fab,
             ),
           ),
@@ -465,30 +483,57 @@ class _HomePageState extends State<HomePage> {
         ],
       );
     } else {
-      content = appsPage;
+      content = buildAppsPage(true);
     }
 
+    final shell = showTabs
+        ? ClassicNavigation(
+            key: _navigationKey,
+            appsBuilder: buildAppsPage,
+            addBuilder: (key, onAdded) =>
+                AddAppPage(key: key, onAppAdded: onAdded),
+            importExportPage: const ImportExportTab(),
+            settingsPage: const SettingsPage(isTabRoot: true),
+            labels: [
+              tr('appsString'),
+              tr('addApp'),
+              tr('importExport'),
+              tr('settings'),
+            ],
+            compactLabels: [
+              tr('appsString'),
+              tr('add'),
+              tr('import'),
+              tr('settings'),
+            ],
+            addEnabled: !loadingApps,
+            listAction: appsSelecting ? actionsFab : null,
+            onLeaveApps: () =>
+                appsPageKey.currentState?.clearSelectionForNavigation(),
+            onAppAdded: onAppAdded,
+          )
+        : Scaffold(
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            body: useTwoPane
+                ? content
+                : Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: content,
+                    ),
+                  ),
+            floatingActionButton: useTwoPane ? null : fab,
+          );
+
     return PopScope(
-      canPop: selectedAppId == null,
+      canPop: !useTwoPane || selectedAppId == null,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        // The first BACK while editing dismisses the keyboard only.
+        if (didPop || !useTwoPane || selectedAppId == null) return;
         if (isEditingTextField()) return;
         clearSelectedApp();
       },
-      child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        body: useTwoPane
-            ? content
-            : Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: content,
-                ),
-              ),
-        floatingActionButton: useTwoPane ? null : fab,
-      ),
+      child: shell,
     );
   }
 }

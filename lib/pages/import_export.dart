@@ -220,6 +220,52 @@ class _ImportFromURLListPageState extends State<ImportFromURLListPage> {
 
 /// The app-import controls (file import, URL-list import, mass sources).
 /// Embedded in the Settings → Import/Export page.
+class ImportExportContent extends StatelessWidget {
+  const ImportExportContent({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(tr('obtainiumExport'), padding: EdgeInsets.zero),
+        const SizedBox(height: AppSpacings.sm),
+        const ExportSection(),
+        const SizedBox(height: AppSpacings.sectionGap),
+        SectionHeader(tr('import'), padding: EdgeInsets.zero),
+        const SizedBox(height: AppSpacings.sm),
+        const ImportSection(),
+      ],
+    );
+  }
+}
+
+class ImportExportTab extends StatelessWidget {
+  const ImportExportTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: CustomScrollView(
+        slivers: [
+          CustomAppBar(
+            title: tr('importExport'),
+            automaticallyImplyLeading: false,
+          ),
+          const SliverPadding(
+            padding: AppPaddings.page,
+            sliver: SliverToBoxAdapter(child: ImportExportContent()),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(height: MediaQuery.of(context).padding.bottom),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ImportSection extends StatefulWidget {
   const ImportSection({super.key});
 

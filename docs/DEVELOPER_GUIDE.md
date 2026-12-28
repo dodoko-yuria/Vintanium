@@ -562,14 +562,16 @@ APKMirror is track-only and keeps regular-page traffic to a minimum:
 ### Navigation shell (`pages/home.dart`)
 
 `HomePage` is an **adaptive** shell:
-- **Bottom `NavigationBar`** on compact screens, **`NavigationRail`** on wide
-  (`width >= 600`) / TV layouts.
-- **Two-pane** list+detail on very wide screens (`width >= 900`) for the Apps tab.
-- Single-pane content on wide screens is **width-capped at 720px** and centered.
-- Update count is shown as a live `Badge` driven by
-  `context.select<AppsProvider>(...findAppIdsWithPendingUpdates...)`.
-- Only **two tabs** (Apps, Settings). "Add App" is a FAB; Import/Export are folded into
-  the Add App page and Settings respectively.
+- Non-TV single-pane layouts use a Material `NavigationBar` for Apps, Add,
+  Import/Export, and Settings. Pages are created on first selection and kept
+  alive while switching destinations.
+- Two-pane layouts start at `width >= 840` or on TV unless
+  `alwaysUsePhoneLayout` is enabled. TV retains its remote-friendly controls.
+- Single-pane content is width-capped at 720px and centered.
+- `ClassicNavigation` owns tab selection and resets the Add form after a
+  successful save. `HomePage` opens the saved app through `NavHelper`.
+- `ImportExportContent` is shared by the tab and the standalone Settings route.
+  Settings hides its duplicate entry when shown as a tab.
 
 ### Deeplink routing (`pages/home.dart`)
 

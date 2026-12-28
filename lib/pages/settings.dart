@@ -53,7 +53,9 @@ Widget _sliderHeader(BuildContext context, String label, String value) {
 }
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.isTabRoot = false});
+
+  final bool isTabRoot;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -297,7 +299,10 @@ class _SettingsPageState extends State<SettingsPage> {
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: CustomScrollView(
         slivers: <Widget>[
-          CustomAppBar(title: tr('settings')),
+          CustomAppBar(
+            title: tr('settings'),
+            automaticallyImplyLeading: !widget.isTabRoot,
+          ),
           SliverPadding(
             padding: AppPaddings.page,
             sliver: SliverToBoxAdapter(
@@ -350,31 +355,18 @@ class _SettingsPageState extends State<SettingsPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpacings.connectedGap,
               children: shapeCardTiles([
-                _settingsRow(
-                  context,
-                  icon: Icons.import_export,
-                  title: tr('importExport'),
-                  autofocus: settingsProvider.isTV,
-                  onTap: () => _pushPage(
+                if (!widget.isTabRoot)
+                  _settingsRow(
                     context,
+                    icon: Icons.import_export,
                     title: tr('importExport'),
-                    childBuilder: (_) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SectionHeader(
-                          tr('obtainiumExport'),
-                          padding: EdgeInsets.zero,
-                        ),
-                        const SizedBox(height: AppSpacings.sm),
-                        const ExportSection(),
-                        const SizedBox(height: AppSpacings.sectionGap),
-                        SectionHeader(tr('import'), padding: EdgeInsets.zero),
-                        const SizedBox(height: AppSpacings.sm),
-                        const ImportSection(),
-                      ],
+                    autofocus: settingsProvider.isTV,
+                    onTap: () => _pushPage(
+                      context,
+                      title: tr('importExport'),
+                      childBuilder: (_) => const ImportExportContent(),
                     ),
                   ),
-                ),
                 _settingsRow(
                   context,
                   icon: Icons.update_outlined,

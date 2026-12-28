@@ -51,24 +51,33 @@ void main() {
     expect(opened, 2);
   });
 
-  testWidgets('the hybrid header opens only through its action', (tester) async {
+  testWidgets('the hybrid header exposes only the primary action', (tester) async {
+    var updated = 0;
     var opened = 0;
     await tester.pumpWidget(
       _wrap(
         AppHeaderCard(
           icon: const SizedBox(width: 56, height: 56),
-          name: 'Obtainium',
-          author: 'ImranR98',
+          name: 'Vintanium',
+          author: 'Author',
           hybrid: true,
           onOpen: () => opened++,
+          primaryActionLabel: 'Update',
+          primaryAction: FilledButton.icon(
+            onPressed: () => updated++,
+            icon: const Icon(Icons.system_update_alt_rounded),
+            label: const Text('Update'),
+          ),
         ),
       ),
     );
 
-    await tester.tap(find.text('Obtainium'));
+    await tester.tap(find.text('Vintanium'));
     expect(opened, 0);
-    await tester.tap(find.text('Open'));
-    expect(opened, 1);
+    expect(find.text('Open'), findsNothing);
+    await tester.tap(find.text('Update'));
+    expect(updated, 1);
+    expect(opened, 0);
   });
 
   testWidgets('the header card is inert when the app is not installed', (

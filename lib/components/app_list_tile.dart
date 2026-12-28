@@ -204,36 +204,17 @@ class _AppIconWidgetState extends State<AppIconWidget> {
         future: _iconFuture,
         builder: (ctx, val) {
           final bytes = widget.appsProvider.apps[widget.appId]?.icon;
-          if (widget.classicPhoneStyle) {
-            return bytes != null
-                ? Image.memory(
-                    bytes,
-                    gaplessPlayback: true,
-                    opacity: AlwaysStoppedAnimation(widget.installed ? 1.0 : 0.6),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.rotationZ(0.31),
-                        child: Padding(
-                          padding: const EdgeInsets.all(15),
-                          child: Image(
-                            image: const AssetImage(
-                              'assets/graphics/icon_small.png',
-                            ),
-                            color: Theme.of(context).brightness == Brightness.dark
-                                ? Colors.white.withValues(alpha: 0.4)
-                                : Colors.white.withValues(alpha: 0.3),
-                            colorBlendMode: BlendMode.modulate,
-                            gaplessPlayback: true,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
+          if (widget.classicPhoneStyle && bytes != null && bytes.isNotEmpty) {
+            return SizedBox(
+              width: widget.size,
+              height: widget.size,
+              child: Image.memory(
+                bytes,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                opacity: AlwaysStoppedAnimation(widget.installed ? 1.0 : 0.6),
+              ),
+            );
           }
           return AppIcon(
             bytes: bytes,
@@ -449,7 +430,7 @@ class AppListTile extends StatelessWidget {
     final Widget trailingRow = classicStandard
         ? Row(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               hasUpdate ? _updateButton(context) : const SizedBox.shrink(),
               hasUpdate ? const SizedBox(width: 5) : const SizedBox.shrink(),
@@ -1190,6 +1171,7 @@ class _ClassicVersionLabel extends StatelessWidget {
     final content = InkWell(
       onTap: showChangesFn,
       child: Container(
+        width: (MediaQuery.sizeOf(context).width / 4).clamp(0.0, 160.0).toDouble(),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           color: highlight && showChangesFn != null
@@ -1206,42 +1188,29 @@ class _ClassicVersionLabel extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.of(context).size.width / 4,
-                  ),
-                  child: Directionality(
-                    textDirection: _VersionLabel.isVersionUpdate(app)
-                        ? TextDirection.ltr
-                        : Directionality.of(context),
-                    child: Text(
-                      version,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: isVersionPseudo(app)
-                          ? const TextStyle(fontStyle: FontStyle.italic)
-                          : null,
-                    ),
-                  ),
-                ),
-              ],
+            Text(
+              version,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              textDirection: _VersionLabel.isVersionUpdate(app)
+                  ? TextDirection.ltr
+                  : Directionality.of(context),
+              style: isVersionPseudo(app)
+                  ? const TextStyle(fontStyle: FontStyle.italic)
+                  : null,
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  changes,
-                  style: TextStyle(
-                    fontStyle: FontStyle.italic,
-                    decoration: showChangesFn != null
-                        ? TextDecoration.underline
-                        : TextDecoration.none,
-                  ),
-                ),
-              ],
+            Text(
+              changes,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontStyle: FontStyle.italic,
+                decoration: showChangesFn != null
+                    ? TextDecoration.underline
+                    : TextDecoration.none,
+              ),
             ),
           ],
         ),

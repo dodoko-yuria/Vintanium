@@ -812,5 +812,18 @@
     "versionReconcileSummaryTrackOnly": "Reconciliation isn't used for track-only apps.",
     "theReleaseTag": "the release tag",
     "failedToImport": "Error al importar",
-    "exportSchemaTooNew": "El archivo usa un formato más reciente de Vintanium (esquema v{}, compatible v{}). Actualiza Vintanium para importarlo."
+    "exportSchemaTooNew": "El archivo usa un formato más reciente de Vintanium (esquema v{}, compatible v{}). Actualiza Vintanium para importarlo.",
+    "settingsUpdatesDescription": "Check intervals, downloads and background installation",
+    "settingsHealthDescription": "Diagnostics, warnings and exclusions",
+    "settingsSourcesDescription": "Access tokens, proxies and service settings",
+    "settingsAppearanceDescription": "Theme, colors and list appearance",
+    "settingsLogsDescription": "App events and errors",
+    "importBackupDescription": "Restore data from a file",
+    "importUrlsDescription": "Add apps from links",
+    "importStarsDescription": "Import starred projects",
+    "exportFolderNotSelected": "No folder selected",
+    "downloadsFolder": "Downloads",
+    "exportBackupDescription": "Save a backup",
+    "enableAppLogs": "Record app logs",
+    "enableAppLogsDescription": "Store app events and errors"
 }

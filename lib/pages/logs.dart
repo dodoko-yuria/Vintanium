@@ -245,6 +245,9 @@ class _LogsPageState extends State<LogsPage> {
   @override
   Widget build(BuildContext context) {
     final isTV = context.select<SettingsProvider, bool>((p) => p.isTV);
+    final logsEnabled = context.select<SettingsProvider, bool>(
+      (p) => p.appLogsEnabled,
+    );
     final logList = CustomScrollView(
       controller: _scrollController,
       slivers: [
@@ -252,6 +255,17 @@ class _LogsPageState extends State<LogsPage> {
           pinned: true,
           automaticallyImplyLeading: true,
           title: Text(tr('appLogs')),
+        ),
+        SliverToBoxAdapter(
+          child: ToggleTile(
+            plain: true,
+            icon: Icons.receipt_long_outlined,
+            label: tr('enableAppLogs'),
+            subtitle: Text(tr('enableAppLogsDescription')),
+            value: logsEnabled,
+            onChanged: (value) =>
+                context.read<SettingsProvider>().appLogsEnabled = value,
+          ),
         ),
         if (_loading)
           const SliverFillRemaining(

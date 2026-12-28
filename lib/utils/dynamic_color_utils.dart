@@ -195,7 +195,16 @@ class _ObtainiumDynamicColorBuilderState
     dark = dark.copyWith(onSurface: Colors.white);
   }
   if (useBlackTheme) {
-    dark = dark.harmonized().copyWith(surface: Colors.black);
+    dark = dark.copyWith(
+      surface: Colors.black,
+      surfaceDim: Colors.black,
+      surfaceBright: Colors.black,
+      surfaceContainerLowest: Colors.black,
+      surfaceContainerLow: Colors.black,
+      surfaceContainer: Colors.black,
+      surfaceContainerHigh: Colors.black,
+      surfaceContainerHighest: Colors.black,
+    );
   }
   return (light: light, dark: dark);
 }

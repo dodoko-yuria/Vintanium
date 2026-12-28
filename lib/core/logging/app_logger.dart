@@ -2,12 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:obtainium/core/logging/app_log_db.dart';
 
 class AppLogger {
   AppLogger._();
 
   static AppLogDb? _db;
+  static const String enabledPreferenceKey = 'appLogEnabled';
+  static bool _enabled = true;
+
+  static void setEnabled(bool enabled) {
+    _enabled = enabled;
+  }
 
   static final Logger _logger = Logger(
     filter: ProductionFilter(),
@@ -22,10 +29,17 @@ class AppLogger {
   );
 
   static Future<void> init() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      _enabled = prefs.getBool(enabledPreferenceKey) ?? true;
+    } catch (e) {
+      debugPrint('Failed to read log preference: $e');
+    }
     if (_db != null) return;
     final db = AppLogDb();
     try {
-      await db.purgeOlderThan(const Duration(days: 7));
+      if (_enabled) await db.purgeOlderThan(const Duration(days: 7));
     } catch (e) {
       // Logging must never prevent the app from starting. Keep the handle so
       // later writes still attempt (they are individually guarded below).
@@ -74,6 +88,7 @@ class AppLogger {
     Object? error,
     StackTrace? stackTrace,
   }) {
+    if (!_enabled) return;
     _logToConsole(level, message, error: error, stackTrace: stackTrace);
     _persist(
       LogEntry(message: _formatPersistedMessage(message, error), level: level),

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:obtainium/app_sources/githubstars.dart';
 import 'package:obtainium/components/generated_form_renderer.dart';
 import 'package:obtainium/components/ui_widgets.dart';
 import 'package:obtainium/custom_errors.dart';
@@ -243,12 +244,8 @@ class ImportExportContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(tr('obtainiumExport'), padding: EdgeInsets.zero),
-        const SizedBox(height: AppSpacings.sm),
         const ExportSection(),
         const SizedBox(height: AppSpacings.sectionGap),
-        SectionHeader(tr('import'), padding: EdgeInsets.zero),
-        const SizedBox(height: AppSpacings.sm),
         const ImportSection(),
       ],
     );
@@ -311,21 +308,24 @@ class _ImportSectionState extends State<ImportSection> {
       children: [
         if (importInProgress) const LinearProgressIndicator(),
         ConnectedCard(
+          transparent: true,
           flattenInHybrid: true,
           isFirst: true,
           isLast: true,
-          child: ActionListTile(
+          child: PreferenceRow(
             icon: Icons.download_outlined,
             label: tr('obtainiumImport'),
+            subtitle: Text(tr('importBackupDescription')),
             onTap: importInProgress ? null : () => _runObtainiumImport(context),
           ),
         ),
         if (context.read<SettingsProvider>().isTV && _downloadsSupported)
           ConnectedCard(
+            transparent: true,
             flattenInHybrid: true,
             isFirst: true,
             isLast: true,
-            child: ActionListTile(
+            child: PreferenceRow(
               icon: Icons.folder_open_outlined,
               label: tr('importFromDownloads'),
               onTap: importInProgress
@@ -338,9 +338,10 @@ class _ImportSectionState extends State<ImportSection> {
           spacing: AppSpacings.xxs,
           children: () {
             final tiles = <Widget>[
-              ActionListTile(
+              PreferenceRow(
                 icon: Icons.format_list_bulleted_outlined,
                 label: tr('importFromURLList'),
+                subtitle: Text(tr('importUrlsDescription')),
                 onTap: importInProgress
                     ? null
                     : () => Navigator.push(
@@ -354,9 +355,12 @@ class _ImportSectionState extends State<ImportSection> {
                       ),
               ),
               ...context.read<SourceProvider>().massUrlSources.map(
-                (source) => ActionListTile(
+                (source) => PreferenceRow(
                   icon: Icons.cloud_download_outlined,
                   label: tr('importX', args: [source.name]),
+                  subtitle: source is GitHubStars
+                      ? Text(tr('importStarsDescription'))
+                      : null,
                   onTap: importInProgress
                       ? null
                       : () => _runMassSourceImport(context, source),
@@ -366,6 +370,7 @@ class _ImportSectionState extends State<ImportSection> {
             return <Widget>[
               for (var i = 0; i < tiles.length; i++)
                 ConnectedCard(
+                  transparent: true,
                   flattenInHybrid: true,
                   isFirst: i == 0,
                   isLast: i == tiles.length - 1,
@@ -636,6 +641,15 @@ class _ExportSectionState extends State<ExportSection> {
     super.dispose();
   }
 
+  String _folderLabel(Uri? dir) {
+    if (dir == null) return tr('exportFolderNotSelected');
+    if (dir.scheme == 'tv-downloads') return tr('downloadsFolder');
+    final segments = dir.pathSegments;
+    if (segments.isEmpty) return dir.toString();
+    final name = segments.last.split(':').last;
+    return name.isEmpty ? segments.last : name;
+  }
+
   Future<Uri?> _availableExportDir(
     SettingsProvider settingsProvider, {
     required bool hasStoredDir,
@@ -701,19 +715,14 @@ class _ExportSectionState extends State<ExportSection> {
         final items = <Widget>[
           if (exportInProgress) const LinearProgressIndicator(),
           ConnectedCard(
+            transparent: true,
             flattenInHybrid: true,
             isFirst: true,
             isLast: false,
-            child: ActionListTile(
+            child: PreferenceRow(
               icon: Icons.folder_open_outlined,
               label: tr('pickExportDir'),
-              trailing:
-                  snapshot.data != null && exportDirKey != kDownloadsExportDir
-                  ? Icon(
-                      Icons.check_circle,
-                      color: Theme.of(context).colorScheme.primary,
-                    )
-                  : null,
+              subtitle: Text(_folderLabel(snapshot.data)),
               onTap: exportInProgress
                   ? null
                   : () => runObtainiumExport(pickOnly: true),
@@ -721,10 +730,11 @@ class _ExportSectionState extends State<ExportSection> {
           ),
           if (settingsProvider.isTV && _downloadsSupported)
             ConnectedCard(
+              transparent: true,
               flattenInHybrid: true,
               isFirst: false,
               isLast: false,
-              child: ActionListTile(
+              child: PreferenceRow(
                 icon: Icons.download_outlined,
                 label: tr('useDownloadsFolder'),
                 trailing: exportDirKey == kDownloadsExportDir
@@ -742,12 +752,14 @@ class _ExportSectionState extends State<ExportSection> {
               ),
             ),
           ConnectedCard(
+            transparent: true,
             flattenInHybrid: true,
             isFirst: false,
             isLast: snapshot.data == null,
-            child: ActionListTile(
+            child: PreferenceRow(
               icon: Icons.upload_outlined,
               label: tr('obtainiumExport'),
+              subtitle: Text(tr('exportBackupDescription')),
               onTap: snapshot.data == null || exportInProgress
                   ? null
                   : runObtainiumExport,
@@ -757,6 +769,7 @@ class _ExportSectionState extends State<ExportSection> {
         if (snapshot.data != null) {
           items.addAll([
             ConnectedCard(
+              transparent: true,
               flattenInHybrid: true,
               isFirst: false,
               isLast: false,
@@ -793,6 +806,7 @@ class _ExportSectionState extends State<ExportSection> {
               }(),
             ),
             ConnectedCard(
+              transparent: true,
               flattenInHybrid: true,
               isFirst: false,
               isLast: false,
@@ -804,6 +818,7 @@ class _ExportSectionState extends State<ExportSection> {
               ),
             ),
             ConnectedCard(
+              transparent: true,
               flattenInHybrid: true,
               isFirst: false,
               isLast: true,

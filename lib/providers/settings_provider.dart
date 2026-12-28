@@ -115,6 +115,7 @@ class SettingsProvider with ChangeNotifier {
   Future<void> _initializeSettings() async {
     prefs = await SharedPreferences.getInstance();
     _active = this;
+    AppLogger.setEnabled(appLogsEnabled);
     HttpService.setDefaultCertificatePinning(
       _getBool('enableCertificatePinning') ?? false,
     );
@@ -295,6 +296,14 @@ class SettingsProvider with ChangeNotifier {
   set colourSchemeMode(ColourSchemeMode mode) {
     prefs?.setInt('colourSchemeMode', mode.index);
     prefs?.setBool('useMaterialYou', mode == ColourSchemeMode.materialYou);
+    notifyListeners();
+  }
+
+  bool get appLogsEnabled => _getBool(AppLogger.enabledPreferenceKey) ?? true;
+
+  set appLogsEnabled(bool enabled) {
+    AppLogger.setEnabled(enabled);
+    prefs?.setBool(AppLogger.enabledPreferenceKey, enabled);
     notifyListeners();
   }
 

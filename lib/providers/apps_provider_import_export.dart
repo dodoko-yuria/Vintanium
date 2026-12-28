@@ -267,6 +267,10 @@ extension AppsProviderImportExport on AppsProvider {
 
   void _applyImportedSettings(Map<String, dynamic> settingsMap) {
     settingsMap.forEach((key, value) {
+      if (key == AppLogger.enabledPreferenceKey && value is bool) {
+        settingsProvider.appLogsEnabled = value;
+        return;
+      }
       if (value is int) {
         settingsProvider.prefs?.setInt(key, value);
       } else if (value is double) {

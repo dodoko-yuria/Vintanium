@@ -825,5 +825,18 @@
     "versionReconcileSummaryTrackOnly": "Reconciliation isn't used for track-only apps.",
     "theReleaseTag": "the release tag",
     "failedToImport": "Import se nezdařil",
-    "exportSchemaTooNew": "Soubor používá novější formát Vintanium (schéma v{}, podporováno v{}). Pro import aktualizujte Vintanium."
+    "exportSchemaTooNew": "Soubor používá novější formát Vintanium (schéma v{}, podporováno v{}). Pro import aktualizujte Vintanium.",
+    "settingsUpdatesDescription": "Check intervals, downloads and background installation",
+    "settingsHealthDescription": "Diagnostics, warnings and exclusions",
+    "settingsSourcesDescription": "Access tokens, proxies and service settings",
+    "settingsAppearanceDescription": "Theme, colors and list appearance",
+    "settingsLogsDescription": "App events and errors",
+    "importBackupDescription": "Restore data from a file",
+    "importUrlsDescription": "Add apps from links",
+    "importStarsDescription": "Import starred projects",
+    "exportFolderNotSelected": "No folder selected",
+    "downloadsFolder": "Downloads",
+    "exportBackupDescription": "Save a backup",
+    "enableAppLogs": "Record app logs",
+    "enableAppLogsDescription": "Store app events and errors"
 }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obtainium/utils/dynamic_color_utils.dart';
+import 'package:obtainium/providers/settings_provider.dart';
 
 void main() {
   // Accent and neutral hues intentionally differ, like the wallpaper themes
@@ -113,5 +114,36 @@ void main() {
       final hue = Hct.fromInt(scheme.surfaceContainerLow.toARGB32()).hue;
       expect((hue - 200).abs(), lessThan(5));
     });
+  });
+
+  test('black theme changes only dark surface roles', () {
+    final normal = buildAppColourSchemes(
+      mode: ColourSchemeMode.standard,
+      seedColor: Colors.teal,
+      useBlackTheme: false,
+    );
+    final black = buildAppColourSchemes(
+      mode: ColourSchemeMode.standard,
+      seedColor: Colors.teal,
+      useBlackTheme: true,
+    );
+    expect(black.light.surface, normal.light.surface);
+    expect(black.light.primary, normal.light.primary);
+    expect(black.dark.primary, normal.dark.primary);
+    expect(black.dark.secondaryContainer, normal.dark.secondaryContainer);
+    expect(black.dark.onSurface, normal.dark.onSurface);
+    expect(
+      [
+        black.dark.surface,
+        black.dark.surfaceDim,
+        black.dark.surfaceBright,
+        black.dark.surfaceContainerLowest,
+        black.dark.surfaceContainerLow,
+        black.dark.surfaceContainer,
+        black.dark.surfaceContainerHigh,
+        black.dark.surfaceContainerHighest,
+      ],
+      everyElement(Colors.black),
+    );
   });
 }

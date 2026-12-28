@@ -829,5 +829,18 @@
     "versionReconcileSummaryTrackOnly": "Сопоставление не используется для приложений, предназначенных только для отслеживания.",
     "theReleaseTag": "метка выпуска",
     "failedToImport": "Не удалось импортировать",
-    "exportSchemaTooNew": "Файл использует более новую версию формата Vintanium (схема v{}, поддерживается v{}). Обновите Vintanium для импорта."
+    "exportSchemaTooNew": "Файл использует более новую версию формата Vintanium (схема v{}, поддерживается v{}). Обновите Vintanium для импорта.",
+    "settingsUpdatesDescription": "Интервал проверок, загрузка и фоновая установка",
+    "settingsHealthDescription": "Диагностика, предупреждения и исключения",
+    "settingsSourcesDescription": "Токены доступа, прокси и параметры сервисов",
+    "settingsAppearanceDescription": "Тема, цвета и оформление списка",
+    "settingsLogsDescription": "События приложения и ошибки",
+    "importBackupDescription": "Восстановить данные из файла",
+    "importUrlsDescription": "Добавить приложения по ссылкам",
+    "importStarsDescription": "Импортировать отмеченные звёздочкой проекты",
+    "exportFolderNotSelected": "Папка не выбрана",
+    "downloadsFolder": "Загрузки",
+    "exportBackupDescription": "Сохранить резервную копию",
+    "enableAppLogs": "Записывать журналы",
+    "enableAppLogsDescription": "Сохранять события приложения и ошибки"
 }

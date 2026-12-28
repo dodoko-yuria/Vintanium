@@ -812,5 +812,18 @@
     "versionReconcileSummaryTrackOnly": "Reconciliation isn't used for track-only apps.",
     "theReleaseTag": "the release tag",
     "failedToImport": "İçe aktarma başarısız oldu",
-    "exportSchemaTooNew": "Dosya daha yeni bir Vintanium biçimi kullanıyor (şema v{}, desteklenen v{}). İçe aktarmak için Vintanium'u güncelleyin."
+    "exportSchemaTooNew": "Dosya daha yeni bir Vintanium biçimi kullanıyor (şema v{}, desteklenen v{}). İçe aktarmak için Vintanium'u güncelleyin.",
+    "settingsUpdatesDescription": "Check intervals, downloads and background installation",
+    "settingsHealthDescription": "Diagnostics, warnings and exclusions",
+    "settingsSourcesDescription": "Access tokens, proxies and service settings",
+    "settingsAppearanceDescription": "Theme, colors and list appearance",
+    "settingsLogsDescription": "App events and errors",
+    "importBackupDescription": "Restore data from a file",
+    "importUrlsDescription": "Add apps from links",
+    "importStarsDescription": "Import starred projects",
+    "exportFolderNotSelected": "No folder selected",
+    "downloadsFolder": "Downloads",
+    "exportBackupDescription": "Save a backup",
+    "enableAppLogs": "Record app logs",
+    "enableAppLogsDescription": "Store app events and errors"
 }

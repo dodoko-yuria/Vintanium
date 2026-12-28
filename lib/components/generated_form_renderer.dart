@@ -27,6 +27,7 @@ class GeneratedForm extends StatefulWidget {
     this.noTilePadding = false,
     this.autofocusFirstTextField = false,
     this.joinedTiles = true,
+    this.plainPreferences = false,
   });
 
   final List<List<GeneratedFormItem>> items;
@@ -36,6 +37,7 @@ class GeneratedForm extends StatefulWidget {
   final bool classic;
   final bool noTilePadding;
   final bool joinedTiles;
+  final bool plainPreferences;
 
   /// On TV, focuses the first text field's wrapper when the form is built so
   /// pages do not open without a focus ring.
@@ -623,6 +625,7 @@ class _GeneratedFormState extends State<GeneratedForm> {
                 key: ValueKey('$fieldKey#$i#$generation'),
                 noTilePadding: widget.noTilePadding,
                 classic: widget.classic,
+                plainPreferences: widget.plainPreferences,
                 items: cloneFormItems(item.items)
                     .map(
                       (x) => x.map((y) {
@@ -797,6 +800,7 @@ class _GeneratedFormState extends State<GeneratedForm> {
     if (item is GeneratedFormSlider) return _buildSlider(item);
     if (item is GeneratedFormSwitch) {
       final tile = ToggleTile(
+        plain: widget.plainPreferences,
         label: tr(item.label),
         value: values[item.key] as bool,
         subtitle: item.subtitle == null ? null : Text(tr(item.subtitle!)),
@@ -905,7 +909,7 @@ class _GeneratedFormState extends State<GeneratedForm> {
           rawTiles.add(
             ConnectedCard(
               flattenInHybrid: true,
-              transparent: hasTextField(r),
+              transparent: widget.plainPreferences || hasTextField(r),
               padding: isFieldRow(r) && HybridSurface.isActive(context)
                   ? AppPaddings.rowHorizontal : EdgeInsets.zero,
               isFirst: widget.joinedTiles ? r == 0 || isHeaderRow(r - 1) : true,

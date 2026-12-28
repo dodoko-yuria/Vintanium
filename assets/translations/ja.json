@@ -812,5 +812,18 @@
     "versionReconcileSummaryTrackOnly": "Reconciliation isn't used for track-only apps.",
     "theReleaseTag": "the release tag",
     "failedToImport": "インポートに失敗しました",
-    "exportSchemaTooNew": "このファイルは新しい Vintanium 形式を使用しています（スキーマ v{}、対応 v{}）。インポートするには Vintanium を更新してください。"
+    "exportSchemaTooNew": "このファイルは新しい Vintanium 形式を使用しています（スキーマ v{}、対応 v{}）。インポートするには Vintanium を更新してください。",
+    "settingsUpdatesDescription": "Check intervals, downloads and background installation",
+    "settingsHealthDescription": "Diagnostics, warnings and exclusions",
+    "settingsSourcesDescription": "Access tokens, proxies and service settings",
+    "settingsAppearanceDescription": "Theme, colors and list appearance",
+    "settingsLogsDescription": "App events and errors",
+    "importBackupDescription": "Restore data from a file",
+    "importUrlsDescription": "Add apps from links",
+    "importStarsDescription": "Import starred projects",
+    "exportFolderNotSelected": "No folder selected",
+    "downloadsFolder": "Downloads",
+    "exportBackupDescription": "Save a backup",
+    "enableAppLogs": "Record app logs",
+    "enableAppLogsDescription": "Store app events and errors"
 }

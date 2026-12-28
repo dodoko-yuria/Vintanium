@@ -929,6 +929,7 @@ class AddAppPageState extends State<AddAppPage> {
           CustomAppBar(
             title: tr(settingsProvider.isTV ? 'addApp' : 'add'),
             classic: !settingsProvider.isTV,
+            compactExpandedTitle: !settingsProvider.isTV,
             automaticallyImplyLeading: widget.onAppAdded == null,
           ),
           SliverToBoxAdapter(

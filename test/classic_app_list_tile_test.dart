@@ -6,6 +6,7 @@ import 'package:easy_localization/src/translations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obtainium/components/app_list_tile.dart';
+import 'package:obtainium/components/ui_widgets.dart';
 import 'package:obtainium/models/app.dart';
 import 'package:obtainium/providers/apps_provider.dart';
 import 'package:obtainium/providers/notifications_provider.dart';
@@ -112,6 +113,13 @@ void main() {
       find.descendant(
         of: find.byType(AppIconWidget),
         matching: find.byType(Transform),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppIconWidget),
+        matching: find.byType(AppIcon),
       ),
       findsOneWidget,
     );

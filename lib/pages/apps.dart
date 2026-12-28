@@ -1774,6 +1774,7 @@ class AppsPageState extends State<AppsPage> {
                       expandedHeight: 100,
                       actions: appBarActions,
                       flexibleSpace: FlexibleSpaceBar(
+                        expandedTitleScale: 1.25,
                         titlePadding: const EdgeInsets.symmetric(
                           horizontal: 20,
                           vertical: 16,

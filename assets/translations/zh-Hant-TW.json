@@ -812,5 +812,18 @@
     "versionReconcileSummaryTrackOnly": "Reconciliation isn't used for track-only apps.",
     "theReleaseTag": "the release tag",
     "failedToImport": "匯入失敗",
-    "exportSchemaTooNew": "檔案使用較新的 Vintanium 格式（結構 v{}，支援 v{}）。請更新 Vintanium 以匯入。"
+    "exportSchemaTooNew": "檔案使用較新的 Vintanium 格式（結構 v{}，支援 v{}）。請更新 Vintanium 以匯入。",
+    "settingsUpdatesDescription": "Check intervals, downloads and background installation",
+    "settingsHealthDescription": "Diagnostics, warnings and exclusions",
+    "settingsSourcesDescription": "Access tokens, proxies and service settings",
+    "settingsAppearanceDescription": "Theme, colors and list appearance",
+    "settingsLogsDescription": "App events and errors",
+    "importBackupDescription": "Restore data from a file",
+    "importUrlsDescription": "Add apps from links",
+    "importStarsDescription": "Import starred projects",
+    "exportFolderNotSelected": "No folder selected",
+    "downloadsFolder": "Downloads",
+    "exportBackupDescription": "Save a backup",
+    "enableAppLogs": "Record app logs",
+    "enableAppLogsDescription": "Store app events and errors"
 }

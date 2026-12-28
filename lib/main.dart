@@ -368,6 +368,7 @@ class _ObtainiumState extends State<Obtainium> {
           supportedLocales: context.supportedLocales,
           locale: context.locale,
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const MaterialScrollBehavior().copyWith(overscroll: false),
           theme: buildObtainiumTheme(
             themeSetting == ThemeSettings.dark
                 ? darkColorScheme

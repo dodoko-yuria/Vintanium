@@ -64,11 +64,23 @@ class CertificateHashText extends StatelessWidget {
   }
 }
 
+ButtonStyle accentActionStyle(BuildContext context) {
+  final cs = Theme.of(context).colorScheme;
+  return FilledButton.styleFrom(
+    backgroundColor: cs.primaryFixed,
+    foregroundColor: cs.onPrimaryFixed,
+    disabledBackgroundColor: cs.onSurface.withValues(alpha: 0.12),
+    disabledForegroundColor: cs.onSurface.withValues(alpha: 0.38),
+  ).copyWith(alignment: Alignment.center);
+}
+
 class AppHeaderCard extends StatelessWidget {
   final Widget icon;
   final String name;
   final String author;
   final VoidCallback? onOpen;
+  final Widget? primaryAction;
+  final String? primaryActionLabel;
   final bool isTV;
   final bool hybrid;
 
@@ -78,6 +90,8 @@ class AppHeaderCard extends StatelessWidget {
     required this.name,
     required this.author,
     this.onOpen,
+    this.primaryAction,
+    this.primaryActionLabel,
     this.isTV = false,
     this.hybrid = false,
   });
@@ -87,31 +101,57 @@ class AppHeaderCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     if (hybrid) {
+      final identity = Row(
+        children: [
+          icon,
+          const SizedBox(width: AppSpacings.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(name, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 2),
+                Text(tr('byX', args: [author]), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ],
+      );
       return Padding(
         padding: AppPaddings.cardInner,
-        child: Row(
-          children: [
-            icon,
-            const SizedBox(width: AppSpacings.lg),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (primaryAction == null) return identity;
+            final label = TextPainter(
+              text: TextSpan(text: primaryActionLabel, style: tt.labelLarge),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )..layout();
+            final inline = constraints.maxWidth >= 248 + label.width;
+            label.dispose();
+            if (inline) {
+              return Row(
                 children: [
-                  Text(name, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 2),
-                  Text(tr('byX', args: [author]), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  Expanded(child: identity),
+                  const SizedBox(width: AppSpacings.md),
+                  primaryAction!,
                 ],
-              ),
-            ),
-            if (onOpen != null) ...[
-              const SizedBox(width: AppSpacings.md),
-              TextButton.icon(
-                onPressed: onOpen,
-                icon: const Icon(Icons.play_arrow, size: 18),
-                label: Text(tr('open')),
-              ),
-            ],
-          ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                identity,
+                const SizedBox(height: AppSpacings.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: primaryAction,
+                ),
+              ],
+            );
+          },
         ),
       );
     }

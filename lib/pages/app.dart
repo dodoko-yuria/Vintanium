@@ -572,14 +572,8 @@ class _AppPageState extends State<AppPage> {
           ),
       ],
     );
-    if (hybrid) {
-      return TextButton.icon(
-        onPressed: onPressed,
-        icon: Icon(installed == null ? Icons.download_outlined : Icons.system_update_alt_rounded),
-        label: label,
-      );
-    }
     return FilledButton.icon(
+      style: hybrid ? accentActionStyle(context) : null,
       onPressed: onPressed,
       autofocus:
           hasAction &&
@@ -892,7 +886,7 @@ class _AppPageState extends State<AppPage> {
     ];
   }
 
-  Widget _buildHeaderSection(AppInMemory? app) {
+  Widget _buildHeaderSection(AppInMemory? app, bool areDownloadsRunning) {
     final installed = app?.installedInfo != null;
     return _buildSection(
       true,
@@ -905,7 +899,11 @@ class _AppPageState extends State<AppPage> {
           author: app?.author ?? tr('unknown'),
           isTV: settingsProvider.isTV,
           hybrid: _hybrid,
-          onOpen: installed
+          primaryAction: _hybrid
+              ? _getPrimaryButton(context, app, areDownloadsRunning, hybrid: true)
+              : null,
+          primaryActionLabel: _hybrid ? _primaryActionLabel(app) : null,
+          onOpen: !_hybrid && installed
               ? () {
                   settingsProvider.lightImpact();
                   packageManager.openApp(app!.app.id);
@@ -1140,8 +1138,9 @@ class _AppPageState extends State<AppPage> {
     // Reuse the built MarkdownBody while the content is unchanged: returning
     // the identical widget instance lets Flutter skip re-parsing it on every
     // rebuild (download ticks, probes, etc.).
-    if (_aboutCacheKey != about || _aboutCache == null) {
-      _aboutCacheKey = about;
+    final cacheKey = '$about|${Theme.of(context).cardColor.toARGB32()}';
+    if (_aboutCacheKey != cacheKey || _aboutCache == null) {
+      _aboutCacheKey = cacheKey;
       _aboutCache = LegacyMaterialBridge(
         child: MarkdownBody(
           data: about,
@@ -1244,30 +1243,30 @@ class _AppPageState extends State<AppPage> {
           padding: _hybrid ? AppPaddings.rowHorizontal : const EdgeInsets.all(0),
           children: [
             Align(
-              alignment: _hybrid ? Alignment.centerLeft : Alignment.center,
-              child: TextButton.icon(
-                style: _hybrid ? TextButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  alignment: Alignment.centerLeft,
-                ) : null,
-                onPressed: app?.app == null || updating
-                    ? null
-                    : () async {
-                        try {
-                          await appsProvider.downloadAppAssets([
-                            app!.app.id,
-                          ], context);
-                        } catch (e) {
-                          if (mounted) {
-                            showError(e, context);
+              alignment: Alignment.center,
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: accentActionStyle(context),
+                  onPressed: app?.app == null || updating
+                      ? null
+                      : () async {
+                          try {
+                            await appsProvider.downloadAppAssets([
+                              app!.app.id,
+                            ], context);
+                          } catch (e) {
+                            if (mounted) {
+                              showError(e, context);
+                            }
                           }
-                        }
-                      },
-                icon: const Icon(Icons.download_outlined, size: 18),
-                label: Text(
-                  tr(
-                    'downloadX',
-                    args: [lowerCaseIfEnglish(tr('releaseAsset'))],
+                        },
+                  icon: const Icon(Icons.download_outlined, size: 18),
+                  label: Text(
+                    tr(
+                      'downloadX',
+                      args: [lowerCaseIfEnglish(tr('releaseAsset'))],
+                    ),
                   ),
                 ),
               ),
@@ -1380,34 +1379,43 @@ class _AppPageState extends State<AppPage> {
           ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: _getSecondaryActions(
-                      context,
-                      app,
-                      source,
-                      appsProvider,
-                      settingsProvider,
-                      showAppWebpageFinal,
-                      isVersionDetectionStandard,
-                      trackOnly,
-                      onShowInfo: _hybrid && showAppWebpageFinal && app != null
-                          ? () => NavHelper.pushAppPage(
-                              context, widget.appId,
-                              showOppositeOfPreferredView: !widget.showOppositeOfPreferredView,
-                            )
-                          : null,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final actions = _getSecondaryActions(
+                context,
+                app,
+                source,
+                appsProvider,
+                settingsProvider,
+                showAppWebpageFinal,
+                isVersionDetectionStandard,
+                trackOnly,
+                onShowInfo: _hybrid && showAppWebpageFinal && app != null
+                    ? () => NavHelper.pushAppPage(
+                          context, widget.appId,
+                          showOppositeOfPreferredView: !widget.showOppositeOfPreferredView,
+                        )
+                    : null,
+              );
+              if (_hybrid && !showAppWebpageFinal) {
+                return Wrap(
+                  alignment: WrapAlignment.spaceEvenly,
+                  children: actions,
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: actions),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: AppSpacings.elementGap),
-              _getPrimaryButton(context, app, areDownloadsRunning, hybrid: _hybrid),
-            ],
+                  const SizedBox(width: AppSpacings.elementGap),
+                  _getPrimaryButton(context, app, areDownloadsRunning, hybrid: _hybrid),
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -1495,7 +1503,7 @@ class _AppPageState extends State<AppPage> {
                           physics: const AlwaysScrollableScrollPhysics(),
                           slivers: [
                             const SliverToBoxAdapter(child: SizedBox(height: AppSpacings.sm)),
-                            _buildHeaderSection(app),
+                            _buildHeaderSection(app, areDownloadsRunning),
                             ..._buildRepoRenameSection(app, appsProvider),
                             const SliverToBoxAdapter(child: SizedBox(height: AppSpacings.sectionGap)),
                             ..._buildVersionInfoSections(app),
@@ -1562,7 +1570,7 @@ class _AppPageState extends State<AppPage> {
                         const SliverToBoxAdapter(
                           child: SizedBox(height: AppSpacings.sm),
                         ),
-                        _buildHeaderSection(app),
+                        _buildHeaderSection(app, areDownloadsRunning),
                         ..._buildRepoRenameSection(app, appsProvider),
                         const SliverToBoxAdapter(
                           child: SizedBox(height: AppSpacings.sectionGap),

@@ -367,8 +367,6 @@ class AppIcon extends StatelessWidget {
   final double size;
   final double radius;
 
-  final double glyphSize;
-
   final bool dimmed;
 
   const AppIcon({
@@ -376,7 +374,6 @@ class AppIcon extends StatelessWidget {
     required this.bytes,
     required this.size,
     this.radius = 12,
-    this.glyphSize = 24,
     this.dimmed = false,
   });
 
@@ -390,10 +387,10 @@ class AppIcon extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: bytes != null
+        child: bytes != null && bytes!.isNotEmpty
             ? Image.memory(
                 bytes!,
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 gaplessPlayback: true,
                 excludeFromSemantics: true,
                 cacheWidth: cacheDim,
@@ -401,18 +398,15 @@ class AppIcon extends StatelessWidget {
                 opacity: dimmed ? const AlwaysStoppedAnimation(0.6) : null,
               )
             : ColoredBox(
-                color: colorScheme.surfaceContainerHighest,
-                child: Center(
-                  child: Image(
-                    image: const AssetImage('assets/graphics/icon_small.png'),
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white.withValues(alpha: 0.5)
-                        : Colors.white.withValues(alpha: 0.4),
-                    colorBlendMode: BlendMode.modulate,
+                color: colorScheme.surfaceContainerLow,
+                child: Padding(
+                  padding: EdgeInsets.all(size * 0.12),
+                  child: Image.asset(
+                    'assets/graphics/app_placeholder.png',
+                    fit: BoxFit.contain,
+                    cacheWidth: cacheDim,
                     gaplessPlayback: true,
                     excludeFromSemantics: true,
-                    width: glyphSize,
-                    height: glyphSize,
                   ),
                 ),
               ),
@@ -665,6 +659,84 @@ class LinkText extends StatelessWidget {
   }
 }
 
+class PreferenceRow extends StatelessWidget {
+  const PreferenceRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.subtitle,
+    this.trailing,
+    this.toggled,
+    this.autofocus = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final Widget? subtitle;
+  final Widget? trailing;
+  final bool? toggled;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(AppRadii.small),
+    );
+    return TvFocusRing(
+      shape: shape,
+      child: Semantics(
+        button: toggled == null ? true : null,
+        toggled: toggled,
+        enabled: onTap != null,
+        child: InkWell(
+          autofocus: autofocus,
+          customBorder: shape,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacings.lg,
+                vertical: AppSpacings.sm,
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, color: cs.onSurfaceVariant),
+                  const SizedBox(width: AppSpacings.lg),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label, style: theme.textTheme.bodyLarge),
+                        if (subtitle != null)
+                          DefaultTextStyle.merge(
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                            child: subtitle!,
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (trailing != null) ...[
+                    const SizedBox(width: AppSpacings.sm),
+                    trailing!,
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ActionListTile extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -715,10 +787,12 @@ class CustomAppBar extends StatelessWidget {
     this.actions,
     this.automaticallyImplyLeading = true,
     this.classic = false,
+    this.compactExpandedTitle = false,
   });
 
   final String title;
   final bool classic;
+  final bool compactExpandedTitle;
   final List<Widget>? actions;
   final bool automaticallyImplyLeading;
 
@@ -731,6 +805,7 @@ class CustomAppBar extends StatelessWidget {
         expandedHeight: 100,
         actions: actions,
         flexibleSpace: FlexibleSpaceBar(
+          expandedTitleScale: compactExpandedTitle ? 1.25 : 1.5,
           titlePadding: EdgeInsetsDirectional.fromSTEB(
             automaticallyImplyLeading && Navigator.of(context).canPop() ? 72 : 20,
             0, 20, 16,
@@ -999,6 +1074,7 @@ Widget _wrapChildWithRadius(Widget w, BorderRadius radius) {
     );
   }
   if (w is ToggleTile) {
+    if (w.plain) return w;
     final r = radius;
     final isFirst = r.topLeft.x == connectedTileBigRadius;
     final isLast = r.bottomLeft.x == connectedTileBigRadius;
@@ -1124,6 +1200,8 @@ class ToggleTile extends StatelessWidget {
   final Widget? subtitle;
   final List<Widget> helpWidgets;
   final bool noPadding;
+  final bool plain;
+  final IconData icon;
 
   const ToggleTile({
     super.key,
@@ -1133,10 +1211,37 @@ class ToggleTile extends StatelessWidget {
     this.subtitle,
     this.helpWidgets = const [],
     this.noPadding = false,
+    this.plain = false,
+    this.icon = Icons.tune_rounded,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (plain) {
+      final change = onChanged == null
+          ? null
+          : hapticSwitchOnChanged(context, onChanged!);
+      return PreferenceRow(
+        icon: icon,
+        label: label,
+        subtitle: subtitle,
+        toggled: value,
+        onTap: change == null ? null : () => change(!value),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (helpWidgets.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.help_outline),
+                tooltip: tr('about'),
+                onPressed: () =>
+                    showHelpDialog(context, title: label, content: helpWidgets),
+              ),
+            ExcludeSemantics(child: Switch(value: value, onChanged: change)),
+          ],
+        ),
+      );
+    }
     final tileShape = Theme.of(context).listTileTheme.shape;
     return TvFocusRing(
       shape: tileShape,

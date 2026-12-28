@@ -1,6 +1,7 @@
 // Builds the Material 3 Expressive theme for the app.
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 /// Builds the app-wide Material 3 Expressive [ThemeData] for a given
 /// [colorScheme]. Expressive character lives here (large rounded shapes,
@@ -17,6 +18,7 @@ ThemeData buildObtainiumTheme(
   final cardShape = RoundedSuperellipseBorder(
     borderRadius: BorderRadius.circular(AppRadii.large),
   );
+  final blackSurface = colorScheme.surface == Colors.black ? Colors.black : null;
   const buttonShape = StadiumBorder();
   final dialogShape = RoundedSuperellipseBorder(
     borderRadius: BorderRadius.circular(AppRadii.xlarge),
@@ -81,6 +83,9 @@ ThemeData buildObtainiumTheme(
   return ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
+    scaffoldBackgroundColor: colorScheme.surface,
+    canvasColor: colorScheme.surface,
+    cardColor: blackSurface,
     fontFamily: fontFamily,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{
@@ -96,21 +101,66 @@ ThemeData buildObtainiumTheme(
       shape: cardShape,
       margin: EdgeInsets.zero,
     ),
-    dialogTheme: DialogThemeData(shape: dialogShape),
+    dialogTheme: DialogThemeData(
+      shape: dialogShape,
+      backgroundColor: blackSurface,
+      surfaceTintColor: blackSurface == null ? null : Colors.transparent,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: blackSurface,
+      surfaceTintColor: blackSurface == null ? null : Colors.transparent,
+    ),
+    menuTheme: blackSurface == null
+        ? null
+        : const MenuThemeData(
+            style: MenuStyle(
+              backgroundColor: WidgetStatePropertyAll(Colors.black),
+              surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+            ),
+          ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(AppRadii.medium),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      shape: RoundedSuperellipseBorder(
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: blackSurface,
+      modalBackgroundColor: blackSurface,
+      surfaceTintColor: blackSurface == null ? null : Colors.transparent,
+      shape: const RoundedSuperellipseBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadii.xlarge),
         ),
       ),
     ),
-    appBarTheme: const AppBarThemeData(centerTitle: false),
+    appBarTheme: AppBarThemeData(
+      centerTitle: false,
+      backgroundColor: colorScheme.surface,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: colorScheme.brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: colorScheme.brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+        systemStatusBarContrastEnforced: false,
+        systemNavigationBarContrastEnforced: false,
+      ),
+    ),
+    navigationBarTheme: colorScheme.surface == Colors.black
+        ? NavigationBarThemeData(
+            backgroundColor: Colors.black,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+          )
+        : const NavigationBarThemeData(),
     expansionTileTheme: ExpansionTileThemeData(
       shape: cardShape,
       collapsedShape: cardShape,
@@ -188,6 +238,12 @@ ThemeData buildObtainiumTheme(
     dropdownMenuTheme: DropdownMenuThemeData(
       inputDecorationTheme: inputDecoration,
       menuStyle: MenuStyle(
+        backgroundColor: blackSurface == null
+            ? null
+            : WidgetStatePropertyAll(blackSurface),
+        surfaceTintColor: blackSurface == null
+            ? null
+            : const WidgetStatePropertyAll(Colors.transparent),
         shape: WidgetStatePropertyAll(
           RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(AppRadii.medium),

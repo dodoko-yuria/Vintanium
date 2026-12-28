@@ -64,6 +64,7 @@ void main() {
         preferredApkIndex: 0,
         additionalSettings: const {},
         releaseDate: DateTime(2026, 1, 1, 12),
+        changeLog: 'Changes',
       ),
       null,
       null,
@@ -95,27 +96,34 @@ void main() {
     );
   }
 
-  testWidgets('classic standard tiles use the larger icon and smaller version', (
+  testWidgets('classic standard tiles use the donor ListTile layout', (
     tester,
   ) async {
     await pumpTile(tester, classic: true, density: AppListDensity.standard);
 
     final tile = tester.widget<ListTile>(find.byType(ListTile));
-    expect(tile.contentPadding, const EdgeInsets.symmetric(horizontal: 16));
-    expect(tile.minLeadingWidth, 56);
-    expect(tile.horizontalTitleGap, 16);
-    expect(tile.titleAlignment, ListTileTitleAlignment.center);
-    expect(tester.getSize(find.byType(AppIconWidget)), const Size(56, 56));
+    expect(tile.contentPadding, isNull);
+    expect(tile.minLeadingWidth, isNull);
+    expect(tile.horizontalTitleGap, isNull);
+    expect(tile.titleAlignment, isNull);
+    expect(tile.minVerticalPadding, isNull);
+    expect(tile.dense, isNull);
     expect(
-      DefaultTextStyle.of(tester.element(find.text('1.0'))).style.fontSize,
-      12,
+      find.descendant(
+        of: find.byType(AppIconWidget),
+        matching: find.byType(Transform),
+      ),
+      findsOneWidget,
     );
-    expect(tester.widget<Text>(find.text('2026-01-01')).style?.fontSize, 12);
+    expect(find.text('1.0'), findsOneWidget);
+    final date = tester.widget<Text>(find.text('2026-01-01'));
+    expect(date.style?.fontStyle, FontStyle.italic);
+    expect(date.style?.decoration, TextDecoration.underline);
   });
 
   testWidgets('other densities retain their icon sizes', (tester) async {
     await pumpTile(tester, classic: true, density: AppListDensity.compact);
-    expect(tester.getSize(find.byType(AppIconWidget)), const Size(36, 36));
+    expect(tester.widget<AppIconWidget>(find.byType(AppIconWidget)).size, 36);
 
     await pumpTile(tester, classic: true, density: AppListDensity.dense);
     expect(find.byType(AppIconWidget), findsNothing);

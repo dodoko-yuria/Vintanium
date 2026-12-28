@@ -1,5 +1,13 @@
 # Agent Guide for Obtainium
 
+## CRITICAL — UI ports for Vintanium
+
+**For every screen, port the existing widget code from Obtainium v1.5.2 and adapt it to the current APIs. Use screenshots only to describe differences. Preserve the donor layout and styles wherever current functionality permits.**
+
+Start every future UI-port specification with this rule. Apply it to the app list, app details, adding apps, data, settings, and other screens. Pin and record the donor commit and the current `main` commit before comparing blocks. Record each deviation and the feature or API difference that requires it.
+
+The requested port of these upstream UI blocks is an explicit exception to hard rule 1. Keep the upstream license and attribution. Do not copy obsolete networking, storage, or installation code.
+
 Obtainium is a Flutter (Android-first) app that installs and updates Android apps directly
 from their release sources. This file contains rules and conventions that apply to **all**
 agents working in this repository, regardless of the task.

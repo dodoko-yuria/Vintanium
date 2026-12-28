@@ -145,6 +145,7 @@ class AppIconWidget extends StatefulWidget {
   final bool installed;
   final AppsProvider appsProvider;
   final double size;
+  final bool classicPhoneStyle;
 
   const AppIconWidget({
     super.key,
@@ -152,6 +153,7 @@ class AppIconWidget extends StatefulWidget {
     required this.installed,
     required this.appsProvider,
     this.size = 44,
+    this.classicPhoneStyle = false,
   });
 
   @override
@@ -200,11 +202,45 @@ class _AppIconWidgetState extends State<AppIconWidget> {
       onLongPress: openDetails,
       child: FutureBuilder(
         future: _iconFuture,
-        builder: (ctx, val) => AppIcon(
-          bytes: widget.appsProvider.apps[widget.appId]?.icon,
-          size: widget.size,
-          dimmed: !widget.installed,
-        ),
+        builder: (ctx, val) {
+          final bytes = widget.appsProvider.apps[widget.appId]?.icon;
+          if (widget.classicPhoneStyle) {
+            return bytes != null
+                ? Image.memory(
+                    bytes,
+                    gaplessPlayback: true,
+                    opacity: AlwaysStoppedAnimation(widget.installed ? 1.0 : 0.6),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.rotationZ(0.31),
+                        child: Padding(
+                          padding: const EdgeInsets.all(15),
+                          child: Image(
+                            image: const AssetImage(
+                              'assets/graphics/icon_small.png',
+                            ),
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white.withValues(alpha: 0.4)
+                                : Colors.white.withValues(alpha: 0.3),
+                            colorBlendMode: BlendMode.modulate,
+                            gaplessPlayback: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+          }
+          return AppIcon(
+            bytes: bytes,
+            size: widget.size,
+            dimmed: !widget.installed,
+          );
+        },
       ),
     );
   }
@@ -313,6 +349,16 @@ class AppListTile extends StatelessWidget {
                   if (ctx != null && ctx.mounted) showError(e, ctx);
                 });
           };
+    if (classicPhoneStyle &&
+        settingsProvider.appListDensity == AppListDensity.standard) {
+      return IconButton(
+        visualDensity: VisualDensity.compact,
+        color: cs.primary,
+        tooltip: trackOnly ? tr('markUpdated') : tr('update'),
+        onPressed: onPressed,
+        icon: Icon(trackOnly ? Icons.check_circle_outline : Icons.install_mobile),
+      );
+    }
     return IconButton.filled(
       onPressed: onPressed,
       tooltip: trackOnly ? tr('markUpdated') : tr('update'),
@@ -391,41 +437,53 @@ class AppListTile extends StatelessWidget {
     final hasAutoDisabledSetting = activeAutoDisabledSettingNotices(
       _app,
     ).isNotEmpty;
-    final Widget trailingRow = LayoutBuilder(
-      builder: (_, constraints) => Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (hasUpdate) ...[
-            // On TV, keep the tile a single focus stop: updating is available
-            // from the detail pane and the list's update banner.
-            if (isTV)
-              ExcludeFocus(child: _updateButton(context))
-            else
-              _updateButton(context),
-            const SizedBox(width: AppSpacings.elementGap),
-          ],
-          if (isTV)
-            ExcludeFocus(
-              child: _VersionLabel(
+    final Widget trailingRow = classicStandard
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              hasUpdate ? _updateButton(context) : const SizedBox.shrink(),
+              hasUpdate ? const SizedBox(width: 5) : const SizedBox.shrink(),
+              _ClassicVersionLabel(
                 appInMemory: appInMemory,
                 settingsProvider: settingsProvider,
-                maxWidth: math.min(constraints.maxWidth / 3, 200),
                 showChangesFn: showChangesFn,
-                classicPhoneStyle: classicStandard,
               ),
-            )
-          else
-            _VersionLabel(
-              appInMemory: appInMemory,
-              settingsProvider: settingsProvider,
-              maxWidth: math.min(constraints.maxWidth / 3, 200),
-              showChangesFn: showChangesFn,
-              classicPhoneStyle: classicStandard,
+            ],
+          )
+        : LayoutBuilder(
+            builder: (_, constraints) => Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (hasUpdate) ...[
+                  // On TV, keep the tile a single focus stop: updating is available
+                  // from the detail pane and the list's update banner.
+                  if (isTV)
+                    ExcludeFocus(child: _updateButton(context))
+                  else
+                    _updateButton(context),
+                  const SizedBox(width: AppSpacings.elementGap),
+                ],
+                if (isTV)
+                  ExcludeFocus(
+                    child: _VersionLabel(
+                      appInMemory: appInMemory,
+                      settingsProvider: settingsProvider,
+                      maxWidth: math.min(constraints.maxWidth / 3, 200),
+                      showChangesFn: showChangesFn,
+                    ),
+                  )
+                else
+                  _VersionLabel(
+                    appInMemory: appInMemory,
+                    settingsProvider: settingsProvider,
+                    maxWidth: math.min(constraints.maxWidth / 3, 200),
+                    showChangesFn: showChangesFn,
+                  ),
+              ],
             ),
-        ],
-      ),
-    );
+          );
 
     final disableSwipe = settingsProvider.disableSwipeActions;
 
@@ -533,32 +591,34 @@ class AppListTile extends StatelessWidget {
             child: () {
               final metrics = AppTileMetrics(settingsProvider.appListDensity);
               final tileShape = classicPhoneStyle
-                  ? const RoundedRectangleBorder()
+                  ? null
                   : borderRadius != null
                   ? RoundedSuperellipseBorder(borderRadius: borderRadius!)
                   : Theme.of(context).listTileTheme.shape;
+              final nameText = Text(
+                appInMemory.name,
+                maxLines: 1,
+                style: TextStyle(
+                  overflow: TextOverflow.ellipsis,
+                  fontWeight: _app.pinned ? FontWeight.bold : FontWeight.normal,
+                ),
+              );
               final tile = ListTile(
                 autofocus: autofocus,
                 shape: tileShape,
-                contentPadding: classicPhoneStyle
-                    ? const EdgeInsets.symmetric(horizontal: 16)
-                    : null,
-                minLeadingWidth: classicStandard ? 56 : null,
-                horizontalTitleGap: classicStandard ? 16 : null,
-                titleAlignment: classicStandard
-                    ? ListTileTitleAlignment.center
-                    : null,
                 tileColor: _app.pinned
-                    ? Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.10)
+                    ? classicPhoneStyle
+                          ? Colors.grey.withValues(alpha: 0.1)
+                          : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.10)
                     : Colors.transparent,
                 selectedTileColor: Theme.of(context).colorScheme.primary
                     .withValues(alpha: _app.pinned ? 0.2 : 0.1),
                 selected: multiSelected || detailSelected,
                 visualDensity: metrics.visualDensity,
-                minVerticalPadding: metrics.minVerticalPadding,
-                dense: metrics.isDense,
+                minVerticalPadding: classicStandard
+                    ? null
+                    : metrics.minVerticalPadding,
+                dense: classicStandard ? null : metrics.isDense,
                 leading: metrics.isDense
                     ? null
                     : () {
@@ -566,7 +626,8 @@ class AppListTile extends StatelessWidget {
                           appId: _app.id,
                           installed: appInMemory.installedInfo != null,
                           appsProvider: appsProvider,
-                          size: classicStandard ? 56 : metrics.iconSize,
+                          size: metrics.iconSize,
+                          classicPhoneStyle: classicStandard,
                         );
                         // Keep TV rows a single focus stop: the icon's own
                         // InkWell must not become a separate focus target.
@@ -576,54 +637,45 @@ class AppListTile extends StatelessWidget {
                   settingsProvider.selectionClick();
                   onToggleSelected();
                 },
-                title: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        maxLines: 1,
-                        appInMemory.name,
-                        style: TextStyle(
-                          overflow: TextOverflow.ellipsis,
-                          fontWeight: _app.pinned
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ),
-                    if (showUpdateHealthIndicator)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: Tooltip(
-                          message: updateHealthReasons
-                              .map(
-                                (r) => updateHealthReasonLabel(
-                                  r,
-                                  _app,
-                                  updateHealthConfig,
+                title: !showUpdateHealthIndicator && !hasAutoDisabledSetting
+                    ? nameText
+                    : Row(
+                        children: [
+                          Flexible(child: nameText),
+                          if (showUpdateHealthIndicator)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Tooltip(
+                                message: updateHealthReasons
+                                    .map(
+                                      (r) => updateHealthReasonLabel(
+                                        r,
+                                        _app,
+                                        updateHealthConfig,
+                                      ),
+                                    )
+                                    .join('\n'),
+                                child: Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: AppIconSizes.small,
+                                  color: Theme.of(context).colorScheme.error,
                                 ),
-                              )
-                              .join('\n'),
-                          child: Icon(
-                            Icons.warning_amber_rounded,
-                            size: AppIconSizes.small,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
+                              ),
+                            ),
+                          if (hasAutoDisabledSetting)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Tooltip(
+                                message: tr('autoDisabledSettingIndicator'),
+                                child: Icon(
+                                  Icons.info_outline,
+                                  size: AppIconSizes.small,
+                                  color: Theme.of(context).colorScheme.tertiary,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                    if (hasAutoDisabledSetting)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: Tooltip(
-                          message: tr('autoDisabledSettingIndicator'),
-                          child: Icon(
-                            Icons.info_outline,
-                            size: AppIconSizes.small,
-                            color: Theme.of(context).colorScheme.tertiary,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
                 subtitle: metrics.isDense
                     ? null
                     : _app.hasPendingRepoRename
@@ -1108,20 +1160,108 @@ class AppListBuilder {
   }
 }
 
+class _ClassicVersionLabel extends StatelessWidget {
+  final AppInMemory appInMemory;
+  final SettingsProvider settingsProvider;
+  final VoidCallback? showChangesFn;
+
+  const _ClassicVersionLabel({
+    required this.appInMemory,
+    required this.settingsProvider,
+    required this.showChangesFn,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final app = appInMemory.app;
+    final theme = Theme.of(context);
+    final highlight = settingsProvider.highlightTouchTargets;
+    final version = _VersionLabel.installedVersionText(app);
+    final changes = _VersionLabel.changesLabel(app, showChangesFn != null);
+    final content = InkWell(
+      onTap: showChangesFn,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: highlight && showChangesFn != null
+              ? (theme.brightness == Brightness.light
+                        ? theme.primaryColor
+                        : theme.primaryColorLight)
+                    .withAlpha(theme.brightness == Brightness.light ? 20 : 40)
+              : null,
+        ),
+        padding: highlight
+            ? const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 0)
+            : const EdgeInsetsDirectional.fromSTEB(24, 0, 0, 0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width / 4,
+                  ),
+                  child: Directionality(
+                    textDirection: _VersionLabel.isVersionUpdate(app)
+                        ? TextDirection.ltr
+                        : Directionality.of(context),
+                    child: Text(
+                      version,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: isVersionPseudo(app)
+                          ? const TextStyle(fontStyle: FontStyle.italic)
+                          : null,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  changes,
+                  style: TextStyle(
+                    fontStyle: FontStyle.italic,
+                    decoration: showChangesFn != null
+                        ? TextDecoration.underline
+                        : TextDecoration.none,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    if (showChangesFn == null) return content;
+    return Semantics(
+      container: true,
+      button: true,
+      label: [version, changes].where((part) => part.isNotEmpty).join(' '),
+      excludeSemantics: true,
+      onTap: showChangesFn,
+      child: content,
+    );
+  }
+}
+
 class _VersionLabel extends StatelessWidget {
   static final DateFormat _dateFmt = DateFormat('yyyy-MM-dd');
   final AppInMemory appInMemory;
   final SettingsProvider settingsProvider;
   final double maxWidth;
   final VoidCallback? showChangesFn;
-  final bool classicPhoneStyle;
 
   const _VersionLabel({
     required this.appInMemory,
     required this.settingsProvider,
     required this.maxWidth,
     required this.showChangesFn,
-    this.classicPhoneStyle = false,
   });
 
   @override
@@ -1137,8 +1277,6 @@ class _VersionLabel extends StatelessWidget {
     Widget content = Padding(
       padding: isDense
           ? const EdgeInsets.symmetric(horizontal: 4)
-          : classicPhoneStyle
-          ? const EdgeInsets.only(left: 4, top: 4, bottom: 4)
           : const EdgeInsets.all(4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1147,9 +1285,7 @@ class _VersionLabel extends StatelessWidget {
           Container(
             constraints: BoxConstraints(maxWidth: maxWidth),
             child: DefaultTextStyle.merge(
-              style: TextStyle(
-                fontSize: isDense ? 11 : classicPhoneStyle ? 12 : 14,
-              ),
+              style: TextStyle(fontSize: isDense ? 11 : 14),
               child: Directionality(
                 // The "old → new" version transition uses an LTR-only arrow
                 // glyph; under an RTL Directionality it gets bidi-mirrored
@@ -1175,7 +1311,7 @@ class _VersionLabel extends StatelessWidget {
             style: TextStyle(
               fontStyle: FontStyle.italic,
               color: updateColor,
-              fontSize: isDense ? 10 : classicPhoneStyle ? 12 : 13,
+              fontSize: isDense ? 10 : 13,
               decoration: showChangesFn == null
                   ? TextDecoration.none
                   : TextDecoration.underline,
@@ -1221,13 +1357,13 @@ class _VersionLabel extends StatelessWidget {
     return FittedBox(fit: BoxFit.scaleDown, child: content);
   }
 
-  bool isVersionUpdate(App app) {
+  static bool isVersionUpdate(App app) {
     final installed = app.installedVersion;
     final latest = app.latestVersion;
     return installed != null && installed != latest;
   }
 
-  String installedVersionText(App app) {
+  static String installedVersionText(App app) {
     if (app.disabled) {
       return tr('disabled');
     }
@@ -1239,7 +1375,7 @@ class _VersionLabel extends StatelessWidget {
     return installed ?? tr('notInstalled');
   }
 
-  String changesLabel(App app, bool hasChangeLogFn) {
+  static String changesLabel(App app, bool hasChangeLogFn) {
     return app.releaseDate == null
         ? hasChangeLogFn
               ? tr('changes')

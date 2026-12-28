@@ -26,6 +26,9 @@ class _FakeAppsProvider extends ChangeNotifier implements AppsProvider {
   Map<String, AppInMemory> apps = {};
 
   @override
+  Directory get iconsCacheDir => Directory.systemTemp;
+
+  @override
   bool loadingApps = false;
 
   @override
@@ -90,6 +93,7 @@ void main() {
   Future<void> pumpPageThenLoadApps(
     WidgetTester tester, {
     required bool collapseGroupsOnStartup,
+    bool classicPhoneLayout = false,
   }) async {
     SharedPreferences.setMockInitialValues({
       'tactileFeedbackEnabled': false,
@@ -111,7 +115,9 @@ void main() {
           ),
           Provider<SourceProvider>.value(value: SourceProvider()),
         ],
-        child: const MaterialApp(home: AppsPage()),
+        child: MaterialApp(
+          home: AppsPage(classicPhoneLayout: classicPhoneLayout),
+        ),
       ),
     );
     await tester.pump();
@@ -146,4 +152,37 @@ void main() {
     expect(find.text('Some Game'), findsOneWidget);
     expect(find.text('Some Tool'), findsOneWidget);
   });
+  testWidgets('classic groups expand and the footer selects visible apps', (
+    tester,
+  ) async {
+    await pumpPageThenLoadApps(
+      tester,
+      collapseGroupsOnStartup: false,
+      classicPhoneLayout: true,
+    );
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(scaffold.persistentFooterButtons, hasLength(1));
+    expect(scaffold.bottomNavigationBar, isNull);
+    expect(find.byType(ExpansionTile), findsNWidgets(2));
+
+    await tester.tap(find.text('Games'));
+    await tester.pumpAndSettle();
+    expect(find.text('Some Game'), findsNothing);
+    expect(find.text('Some Tool'), findsOneWidget);
+
+    await tester.tap(find.text('Games'));
+    await tester.pumpAndSettle();
+    expect(find.text('Some Game'), findsOneWidget);
+
+    final remove = find.ancestor(
+      of: find.byIcon(Icons.delete_outline_outlined),
+      matching: find.byType(IconButton),
+    );
+    expect(tester.widget<IconButton>(remove).onPressed, isNull);
+    await tester.tap(find.byIcon(Icons.select_all_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.deselect_outlined), findsOneWidget);
+    expect(tester.widget<IconButton>(remove).onPressed, isNotNull);
+  });
+
 }

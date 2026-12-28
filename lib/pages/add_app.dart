@@ -20,11 +20,12 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class AddAppPage extends StatefulWidget {
-  const AddAppPage({super.key, this.initialUrl});
+  const AddAppPage({super.key, this.initialUrl, this.onAppAdded});
 
   /// When provided (e.g. from a deep link), the URL is applied automatically
   /// after the first frame.
   final String? initialUrl;
+  final ValueChanged<String>? onAppAdded;
 
   @override
   State<AddAppPage> createState() => AddAppPageState();
@@ -266,6 +267,7 @@ class AddAppPageState extends State<AddAppPage> {
   }
 
   Future<void> addApp(BuildContext context) async {
+    if (gettingAppInfo) return;
     gettingAppInfo = true;
     setState(() {});
     try {
@@ -389,11 +391,16 @@ class AddAppPageState extends State<AddAppPage> {
         await appsProvider.saveApps([app], onlyIfExists: false);
       }
       if (app != null && context.mounted) {
-        final route = MaterialPageRoute<void>(
-          traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
-          builder: (context) => AppPage(appId: app!.id),
-        );
-        unawaited(Navigator.of(context).pushReplacement(route));
+        final onAppAdded = widget.onAppAdded;
+        if (onAppAdded != null) {
+          onAppAdded(app.id);
+        } else {
+          final route = MaterialPageRoute<void>(
+            traversalEdgeBehavior: traversalEdgeBehaviorFor(context),
+            builder: (context) => AppPage(appId: app!.id),
+          );
+          unawaited(Navigator.of(context).pushReplacement(route));
+        }
       }
     } catch (e) {
       if (context.mounted) showError(e, context);
@@ -887,7 +894,10 @@ class AddAppPageState extends State<AddAppPage> {
           : null,
       body: CustomScrollView(
         slivers: <Widget>[
-          CustomAppBar(title: tr('addApp')),
+          CustomAppBar(
+            title: tr('addApp'),
+            automaticallyImplyLeading: widget.onAppAdded == null,
+          ),
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(

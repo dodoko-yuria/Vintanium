@@ -670,20 +670,165 @@ class ActionListTile extends StatelessWidget {
 }
 
 class CustomAppBar extends StatelessWidget {
-  const CustomAppBar({super.key, required this.title, this.actions});
+  const CustomAppBar({
+    super.key,
+    required this.title,
+    this.actions,
+    this.automaticallyImplyLeading = true,
+  });
 
   final String title;
   final List<Widget>? actions;
+  final bool automaticallyImplyLeading;
 
   @override
   Widget build(BuildContext context) {
     return SliverAppBar(
       pinned: true,
-      // Root pages have nothing to pop so no leading is shown; pushed pages
-      // (Settings, Add app) get the standard back button.
-      automaticallyImplyLeading: true,
+      automaticallyImplyLeading: automaticallyImplyLeading,
       title: Text(title),
       actions: actions,
+    );
+  }
+}
+
+
+class ClassicNavigation extends StatefulWidget {
+  const ClassicNavigation({
+    super.key,
+    required this.appsBuilder,
+    required this.addBuilder,
+    required this.importExportPage,
+    required this.settingsPage,
+    required this.labels,
+    required this.compactLabels,
+    required this.onAppAdded,
+    required this.onLeaveApps,
+    this.listAction,
+    this.addEnabled = true,
+  });
+
+  final Widget Function(bool isActive) appsBuilder;
+  final Widget Function(Key key, ValueChanged<String> onAdded) addBuilder;
+  final Widget importExportPage;
+  final Widget settingsPage;
+  final List<String> labels;
+  final List<String> compactLabels;
+  final ValueChanged<String> onAppAdded;
+  final VoidCallback onLeaveApps;
+  final Widget? listAction;
+  final bool addEnabled;
+
+  @override
+  State<ClassicNavigation> createState() => ClassicNavigationState();
+}
+
+class ClassicNavigationState extends State<ClassicNavigation> {
+  int _selectedIndex = 0;
+  int _addVersion = 0;
+  final Set<int> _visited = {0};
+
+  int get selectedIndex => _selectedIndex;
+
+  void selectTab(int index) {
+    if (index < 0 || index > 3 || index == _selectedIndex) return;
+    if (index == 1 && !widget.addEnabled) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_selectedIndex == 0) widget.onLeaveApps();
+    setState(() {
+      _visited.add(index);
+      _selectedIndex = index;
+    });
+  }
+
+  void _appAdded(String id) {
+    if (!mounted) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _addVersion++;
+      _selectedIndex = 0;
+    });
+    widget.onAppAdded(id);
+  }
+
+  String _labelFor(BuildContext context, int index) {
+    final label = widget.labels[index];
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: Theme.of(context).textTheme.labelMedium,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final fits = painter.width <= MediaQuery.sizeOf(context).width / 4 - 16;
+    painter.dispose();
+    return fits ? label : widget.compactLabels[index];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const icons = [Icons.apps, Icons.add, Icons.import_export, Icons.settings];
+    final pages = List<Widget>.generate(4, (index) {
+      if (!_visited.contains(index)) return const SizedBox.shrink();
+      final active = _selectedIndex == index;
+      final page = switch (index) {
+        0 => widget.appsBuilder(active),
+        1 => widget.addBuilder(ValueKey(_addVersion), _appAdded),
+        2 => widget.importExportPage,
+        _ => widget.settingsPage,
+      };
+      return TickerMode(
+        enabled: active,
+        child: ExcludeFocus(
+          excluding: !active,
+          child: HeroMode(enabled: active, child: page),
+        ),
+      );
+    });
+
+    return PopScope(
+      canPop: _selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || _selectedIndex == 0) return;
+        if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          return;
+        }
+        selectTab(0);
+      },
+      child: Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: IndexedStack(index: _selectedIndex, children: pages),
+          ),
+        ),
+        floatingActionButton: _selectedIndex == 0 ? widget.listAction : null,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: selectTab,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          destinations: [
+            for (int i = 0; i < icons.length; i++)
+              Semantics(
+                label: widget.labels[i],
+                enabled: i != 1 || widget.addEnabled,
+                onTap: i != 1 || widget.addEnabled ? () => selectTab(i) : null,
+                excludeSemantics: true,
+                child: NavigationDestination(
+                  icon: Icon(icons[i]),
+                  label: _labelFor(context, i),
+                  tooltip: widget.labels[i],
+                  enabled: i != 1 || widget.addEnabled,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

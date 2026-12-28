@@ -338,8 +338,8 @@ class AppsPageState extends State<AppsPage> {
       if (value.isNotEmpty && context.mounted) {
         showMessage(tr('appsUpdated'), context);
         final np = context.read<NotificationsProvider>();
-        np.cancel(updateNotificationId);
-        np.cancel(
+        await np.cancel(updateNotificationId);
+        await np.cancel(
           SilentUpdateAttemptNotification([], id: value[0].hashCode).id,
         );
       }

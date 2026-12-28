@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/rendering.dart' show RenderBox;
+import 'package:flutter/widgets.dart'
+    show SizeChangedLayoutNotification, SizeChangedLayoutNotifier;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -42,6 +46,31 @@ bool shouldProbeDownloadSize({
     !hasDownload &&
     !updating &&
     !areDownloadsRunning;
+
+({int leadingCount, bool showRemove}) classicDetailActionsForWidth({
+  required double width,
+  required double primaryWidth,
+  required int leadingCount,
+  required bool hasMenu,
+  required bool hasRemove,
+}) {
+  var count = leadingCount;
+  var menu = hasMenu;
+  var remove = hasRemove;
+  double requiredWidth() =>
+      primaryWidth +
+      48 * (count + (menu ? 1 : 0) + (remove ? 1 : 0)) +
+      (count > 0 || menu ? 16 : 0) +
+      (remove ? 16 : 0);
+  while (count > 0 && requiredWidth() > width) {
+    count--;
+    menu = true;
+  }
+  if (remove && requiredWidth() > width) {
+    remove = false;
+  }
+  return (leadingCount: count, showRemove: remove);
+}
 
 class AppPage extends StatefulWidget {
   const AppPage({
@@ -89,6 +118,13 @@ class _AppPageState extends State<AppPage> {
   // Best-effort download-size probe for the currently-selected APK URL.
   String? _sizeProbeKey;
   int? _probedDownloadSize;
+  String? _classicIconLoadKey;
+  final GlobalKey _classicSheetKey = GlobalKey();
+  double _classicSheetHeight = 0;
+  bool _classicSheetMeasureScheduled = false;
+  String? _classicAboutKey;
+  Color? _classicAboutColor;
+  Widget? _classicAboutCache;
 
   void _maybeProbeDownloadSize(AppInMemory app) {
     final int apkIndex =
@@ -193,6 +229,7 @@ class _AppPageState extends State<AppPage> {
       prevApp = null;
       _sizeProbeKey = null;
       _probedDownloadSize = null;
+      _classicIconLoadKey = null;
       webViewLoaded = false;
       _webViewError = null;
       _pendingAppIdChange = true;
@@ -278,11 +315,22 @@ class _AppPageState extends State<AppPage> {
       app.lastUpdateCheck?.microsecondsSinceEpoch,
       Object.hashAll(app.categories),
       app.pinned,
+      app.disabled,
+      app.skippedVersion,
+      app.releaseUrl,
+      app.changeLog,
       app.hasPendingRepoRename,
       app.pendingRepoRenameUrl,
-      app.apkUrls.length,
-      app.otherAssetUrls.length,
+      Object.hashAll(app.apkUrls.map((e) => Object.hash(e.key, e.value))),
+      Object.hashAll(app.otherAssetUrls.map((e) => Object.hash(e.key, e.value))),
       app.preferredApkIndex,
+      app.apkSizeBytes,
+      app.updateHealthEnabled,
+      app.updateHealthDismissedVersion,
+      app.isArchived,
+      app.newerReleasesFilteredOut,
+      app.consecutiveFailedChecks,
+      app.latestVersionChangedAt,
       identityHashCode(app.additionalSettings),
     ]);
   }
@@ -502,21 +550,64 @@ class _AppPageState extends State<AppPage> {
     title: title == null ? null : Text(title),
   );
 
+  int? _classicDownloadSize(AppInMemory? app) {
+    if (app == null || app.app.settings.getBool('trackOnly')) return null;
+    final data = app.app;
+    if (data.apkUrls.isEmpty) return data.apkSizeBytes;
+    final index = data.preferredApkIndex >= 0 &&
+            data.preferredApkIndex < data.apkUrls.length
+        ? data.preferredApkIndex
+        : 0;
+    final key = '${data.id}|${data.apkUrls[index].value}';
+    return _sizeProbeKey == key
+        ? _probedDownloadSize ?? data.apkSizeBytes
+        : data.apkSizeBytes;
+  }
+
+  String _primaryActionLabel(AppInMemory? app) {
+    final trackOnly = app?.app.settings.getBool('trackOnly') == true;
+    if (app?.app.installedVersion == null) {
+      return trackOnly ? tr('markInstalled') : tr('install');
+    }
+    return trackOnly ? tr('markUpdated') : tr('update');
+  }
+
   Widget _getPrimaryButton(
     BuildContext context,
     AppInMemory? app,
-    bool areDownloadsRunning,
-  ) {
+    bool areDownloadsRunning, {
+    bool classic = false,
+  }) {
     final installed = app?.app.installedVersion;
     final latest = app?.app.latestVersion;
     final hasAction =
         app != null &&
         !updating &&
+        (!classic || app.downloadProgress == null) &&
         (installed == null || installed != latest) &&
         !areDownloadsRunning;
-    final trackOnly = app?.app.settings.getBool('trackOnly') == true;
+    final onPressed = hasAction
+        ? () => _handleInstallOrUpdate(context, app)
+        : null;
+    final downloadSize = classic ? _classicDownloadSize(app) : _probedDownloadSize;
+    final label = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(_primaryActionLabel(app)),
+        if (downloadSize != null)
+          Builder(
+            builder: (context) => Text(
+              formatBytes(downloadSize),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: DefaultTextStyle.of(context).style.color,
+              ),
+            ),
+          ),
+      ],
+    );
+    if (classic) return TextButton(onPressed: onPressed, child: label);
     return FilledButton.icon(
-      onPressed: hasAction ? () => _handleInstallOrUpdate(context, app) : null,
+      onPressed: onPressed,
       autofocus:
           hasAction &&
           widget.onClose == null &&
@@ -526,27 +617,7 @@ class _AppPageState extends State<AppPage> {
             ? Icons.download_outlined
             : Icons.system_update_alt_rounded,
       ),
-      label: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            installed == null
-                ? (!trackOnly ? tr('install') : tr('markInstalled'))
-                : !trackOnly
-                ? tr('update')
-                : tr('markUpdated'),
-          ),
-          if (_probedDownloadSize != null)
-            Builder(
-              builder: (context) => Text(
-                formatBytes(_probedDownloadSize!),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: DefaultTextStyle.of(context).style.color,
-                ),
-              ),
-            ),
-        ],
-      ),
+      label: label,
     );
   }
 
@@ -558,8 +629,10 @@ class _AppPageState extends State<AppPage> {
     SettingsProvider settingsProvider,
     bool showAppWebpageFinal,
     bool isVersionDetectionStandard,
-    bool trackOnly,
-  ) {
+    bool trackOnly, {
+    VoidCallback? onShowInfo,
+    VoidCallback? onOpenReleasePage,
+  }) {
     return <Widget>[
       if (source != null && source.hasAppSpecificSettings)
         IconButton(
@@ -587,7 +660,7 @@ class _AppPageState extends State<AppPage> {
         ),
       if (app != null && showAppWebpageFinal)
         IconButton(
-          onPressed: () async {
+          onPressed: onShowInfo ?? () async {
             updateAppIcon();
             if (!context.mounted) return;
             unawaited(
@@ -603,12 +676,13 @@ class _AppPageState extends State<AppPage> {
         ),
       if (app?.app.releaseUrl?.isNotEmpty == true)
         IconButton(
-          onPressed: () => unawaited(
-            launchUrlString(
-              app!.app.releaseUrl!,
-              mode: LaunchMode.externalApplication,
-            ),
-          ),
+          onPressed: onOpenReleasePage ??
+              () => unawaited(
+                launchUrlString(
+                  app!.app.releaseUrl!,
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
           tooltip: tr('openReleasePage'),
           icon: const Icon(Icons.open_in_new),
         ),
@@ -1199,6 +1273,874 @@ class _AppPageState extends State<AppPage> {
     );
   }
 
+  void _completeClassicChange(Future<void> operation, VoidCallback? onChanged) {
+    unawaited(operation.then((_) {
+      if (mounted) onChanged?.call();
+    }));
+  }
+
+  Future<void> _resolveClassicRepoRename(String id, String? url) async {
+    try {
+      if (url == null) {
+        await appsProvider.updatePendingRepoRename(id, null);
+      } else {
+        await appsProvider.acceptRepoRename(id, url);
+        if (mounted && appId == id) await getUpdate(context);
+      }
+    } catch (e) {
+      if (mounted) showError(e, context);
+    }
+  }
+
+  Widget _buildClassicRepoRenameWarning(
+    AppInMemory? app, {
+    VoidCallback? onChanged,
+  }) {
+    if (app?.app.hasPendingRepoRename != true) {
+      return const SizedBox.shrink();
+    }
+    var appValue = app!;
+    var pendingUrl = appValue.app.pendingRepoRenameUrl!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 2,
+      children: [
+        Material(
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(16),
+              bottom: Radius.circular(4),
+            ),
+          ),
+          color: colorScheme.surfaceContainer,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 24,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          tr('repoRenamed'),
+                          style: textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        Text(
+                          tr('repoRenamedExplanation'),
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Material(
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(4)),
+          ),
+          color: colorScheme.surfaceContainer,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Icon(
+                    Icons.link_rounded,
+                    size: 24,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          tr('newUrl'),
+                          style: textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        Text(
+                          pendingUrl,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Material(
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(4),
+              bottom: Radius.circular(16),
+            ),
+          ),
+          color: colorScheme.surfaceContainer,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                  vertical: 10 - 4,
+              ),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: ButtonStyle(
+                        backgroundColor: WidgetStateProperty.fromMap({
+                          WidgetState.disabled: colorScheme.onSurface
+                              .withValues(alpha: 0.10),
+                          WidgetState.any: Colors.transparent,
+                        }),
+                        side: WidgetStatePropertyAll(
+                          BorderSide(
+                            width: 1,
+                            strokeAlign: BorderSide.strokeAlignInside,
+                            color: colorScheme.outlineVariant,
+                          ),
+                        ),
+                        elevation: WidgetStatePropertyAll(0),
+                        overlayColor: WidgetStateProperty.fromMap({
+                          WidgetState.disabled: colorScheme.onSurfaceVariant
+                              .withAlpha(0),
+                          WidgetState.pressed: colorScheme.onSurfaceVariant
+                              .withValues(alpha: 0.10),
+                          WidgetState.focused: colorScheme.onSurfaceVariant
+                              .withValues(alpha: 0.10),
+                          WidgetState.hovered: colorScheme.onSurfaceVariant
+                              .withValues(alpha: 0.08),
+                          WidgetState.any: colorScheme.onSurfaceVariant
+                              .withAlpha(0),
+                        }),
+                        foregroundColor: WidgetStateProperty.fromMap({
+                          WidgetState.disabled: colorScheme.onSurface
+                              .withValues(alpha: 0.38),
+                          WidgetState.any: colorScheme.onSurfaceVariant,
+                        }),
+                        textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
+                      ),
+                      onPressed: () => _completeClassicChange(
+                        _resolveClassicRepoRename(appValue.app.id, null),
+                        onChanged,
+                      ),
+                      child: Text(tr('dismiss')),
+                    ),
+                  ),
+                  Expanded(
+                    child: FilledButton.tonal(
+                      style: ButtonStyle(
+                        elevation: WidgetStatePropertyAll(0),
+                        textStyle: WidgetStatePropertyAll(
+                          textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      onPressed: () => _completeClassicChange(
+                        _resolveClassicRepoRename(appValue.app.id, pendingUrl),
+                        onChanged,
+                      ),
+                      child: Text(tr('updateUrl')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openClassicUrl(String url) async {
+    try {
+      final opened = await launchUrlString(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) showError(StateError(url), context);
+    } catch (e) {
+      if (mounted) showError(e, context);
+    }
+  }
+
+  void _ensureClassicIcon(AppInMemory? app) {
+    final installed = app?.installedInfo;
+    if (app == null || installed == null || app.icon != null) return;
+    final id = app.app.id;
+    final key = '$id|${installed.lastUpdateTime}';
+    if (_classicIconLoadKey == key) return;
+    _classicIconLoadKey = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || appId != id || appsProvider.apps[id] == null) return;
+      try {
+        await appsProvider.updateAppIcon(id);
+        if (mounted && appId == id && appsProvider.apps[id]?.icon != null) {
+          setState(() {});
+        }
+      } catch (e) {
+        AppLogger.info('Could not load app icon: $e');
+      }
+    });
+  }
+
+  Future<void> _saveClassicCategories(String id, Set<String> categories) async {
+    final current = appsProvider.apps[id]?.app;
+    if (current == null) return;
+    try {
+      await appsProvider.saveApps([
+        current.copyWith(categories: categories.toList()),
+      ]);
+    } catch (e) {
+      if (mounted) showError(e, context);
+    }
+  }
+
+  Future<void> _downloadClassicAssets(String id) async {
+    try {
+      await appsProvider.downloadAppAssets([id], context);
+    } catch (e) {
+      if (mounted) showError(e, context);
+    }
+  }
+
+  Widget _buildClassicVersionInfo(
+    AppInMemory app, {
+    VoidCallback? onChanged,
+  }) {
+    final data = app.app;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final tt = theme.textTheme;
+    final notices = activeAutoDisabledSettingNotices(data);
+    final trackOnly = data.settings.getBool('trackOnly');
+    final pseudo = isVersionPseudo(data);
+    final changeLogFn = getChangeLogFn(context, data);
+    final config = data.disabled
+        ? null
+        : resolveUpdateHealthConfig(data.additionalSettings, settingsProvider);
+    final reasons = config == null
+        ? const <UpdateHealthReason>[]
+        : evaluateUpdateHealthReasons(data, config);
+    final ignored = config != null && isUpdateHealthIgnored(data);
+    final lastCheck = data.lastUpdateCheck?.toLocal();
+    final osVersion = app.installedInfo?.versionName;
+    final apkCount = data.apkUrls.length;
+    final infoLines = <String>[
+      if (pseudo && !notices.containsKey(extractVersionFromApkSetting))
+        if (osVersion != null)
+          '${tr('pseudoVersionInUse')} (${tr('installedVersionX', args: [osVersion])})'
+        else
+          tr('pseudoVersionInUse'),
+      if (trackOnly) tr('xIsTrackOnly', args: [tr('app')]),
+      tr(
+        'lastUpdateCheckX',
+        args: [
+          lastCheck == null
+              ? tr('never')
+              : lastCheck.toString().split('.').first,
+        ],
+      ),
+      if (apkCount > 0)
+        apkCount == 1 ? data.apkUrls.first.key : plural('apk', apkCount),
+    ].join('\n');
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: _buildClassicRepoRenameWarning(app, onChanged: onChanged),
+              ),
+              const SizedBox(height: 32),
+              Text(
+                _installedVersionLabel(data),
+                textAlign: TextAlign.start,
+                style: tt.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              AutoDisabledSettingNotice(
+                app: data,
+                onTurnOn: (setting) => _completeClassicChange(
+                  _setAutoDisabledSetting(setting, true),
+                  onChanged,
+                ),
+                onKeepOff: (setting) => _completeClassicChange(
+                  _setAutoDisabledSetting(setting, false),
+                  onChanged,
+                ),
+              ),
+              if (changeLogFn != null || data.releaseDate != null)
+                InkWell(
+                  onTap: changeLogFn,
+                  child: Text(
+                    data.releaseDate?.toLocal().toString().split('.').first ??
+                        tr('changes'),
+                    textAlign: TextAlign.center,
+                    style: tt.labelSmall?.copyWith(
+                      decoration: changeLogFn != null
+                          ? TextDecoration.underline
+                          : null,
+                      fontStyle: changeLogFn != null ? FontStyle.italic : null,
+                    ),
+                  ),
+                ),
+              if (reasons.isNotEmpty || ignored)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: InkWell(
+                    onTap: () => NavHelper.pushUpdateHealthPage(context),
+                    child: Row(
+                      children: [
+                        Icon(
+                          ignored
+                              ? Icons.info_outline
+                              : Icons.warning_amber_rounded,
+                          size: 16,
+                          color: ignored ? cs.onSurfaceVariant : cs.error,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            tr(
+                              updateHealthLinkLabelKey(
+                                ignored: ignored,
+                                reasons: reasons,
+                              ),
+                            ),
+                            style: tt.bodyMedium?.copyWith(
+                              color: cs.primary,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 40),
+            ],
+          ),
+        ),
+        Text(
+          infoLines,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
+        ),
+        if (data.apkUrls.isNotEmpty || data.otherAssetUrls.isNotEmpty)
+          InkWell(
+            onTap: updating || app.downloadProgress != null
+                ? null
+                : () => unawaited(_downloadClassicAssets(data.id)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: settingsProvider.highlightTouchTargets
+                        ? (theme.brightness == Brightness.light
+                                  ? theme.primaryColor
+                                  : theme.primaryColorLight)
+                              .withAlpha(
+                                theme.brightness == Brightness.light ? 20 : 40,
+                              )
+                        : null,
+                  ),
+                  padding: settingsProvider.highlightTouchTargets
+                      ? const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 6)
+                      : const EdgeInsetsDirectional.fromSTEB(0, 2, 0, 2),
+                  margin: const EdgeInsetsDirectional.fromSTEB(0, 2, 0, 0),
+                  child: Text(
+                    tr('downloadX', args: [lowerCaseIfEnglish(tr('releaseAsset'))]),
+                    textAlign: TextAlign.center,
+                    style: tt.labelSmall?.copyWith(
+                      decoration: TextDecoration.underline,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (app.certificateHashes.isNotEmpty) ...[
+          const SizedBox(height: 40),
+          Text(
+            "${plural('certificateHash', app.certificateHashes.length)}"
+            "${app.hasMultipleSigners ? ' (${tr('multipleSigners')})' : ''}",
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12),
+          ),
+          for (final hash in app.certificateHashes)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 25),
+              child: CertificateHashText(
+                packageName: data.id,
+                hash: hash,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+        ],
+        const SizedBox(height: 40),
+        CategorySelector(
+          alignment: WrapAlignment.center,
+          selected: data.categories.toSet(),
+          onChanged: (categories) => _completeClassicChange(
+            _saveClassicCategories(data.id, categories),
+            onChanged,
+          ),
+        ),
+        if (data.additionalSettings['about'] is String &&
+            (data.additionalSettings['about'] as String).isNotEmpty)
+          _buildClassicAbout(data.additionalSettings['about'] as String),
+      ],
+    );
+  }
+
+  Widget _buildClassicAbout(String about) {
+    final color = Theme.of(context).cardColor;
+    if (_classicAboutKey != about ||
+        _classicAboutColor != color ||
+        _classicAboutCache == null) {
+      _classicAboutKey = about;
+      _classicAboutColor = color;
+      _classicAboutCache = LegacyMaterialBridge(
+        child: MarkdownBody(
+          data: about,
+          styleSheet: MarkdownStyleSheet(
+            blockquoteDecoration: BoxDecoration(color: color),
+            textAlign: WrapAlignment.center,
+          ),
+          onTapLink: (text, href, title) {
+            if (href != null) unawaited(_openClassicUrl(href));
+          },
+          extensionSet: md.ExtensionSet(
+            md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+            [md.EmojiSyntax(), ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes],
+          ),
+        ),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 32),
+        GestureDetector(
+          onLongPress: () => unawaited(copyToClipboard(context, about)),
+          child: _classicAboutCache!,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildClassicFullInfoColumn(
+    AppInMemory? app, {
+    bool small = false,
+    VoidCallback? onChanged,
+  }) {
+    if (app == null) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(tr('appNotFound'), textAlign: TextAlign.center),
+      );
+    }
+    final theme = Theme.of(context);
+    final url = app.app.url;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 0),
+        if (app.icon != null)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              InkWell(
+                onTap: app.installedInfo == null
+                    ? null
+                    : () {
+                        settingsProvider.lightImpact();
+                        packageManager.openApp(app.app.id);
+                      },
+                child: Image.memory(
+                  app.icon!,
+                  height: small ? 70 : 150,
+                  gaplessPlayback: true,
+                ),
+              ),
+            ],
+          ),
+        SizedBox(height: small ? 10 : 24),
+        Text(
+          app.name,
+          textAlign: TextAlign.center,
+          style: small
+              ? theme.textTheme.displaySmall
+              : theme.textTheme.displayLarge,
+        ),
+        Text(
+          tr('byX', args: [app.author]),
+          textAlign: TextAlign.center,
+          style: small
+              ? theme.textTheme.headlineSmall
+              : theme.textTheme.headlineMedium,
+        ),
+        SizedBox(height: settingsProvider.highlightTouchTargets ? 2 : 8),
+        InkWell(
+          onTap: url.isEmpty ? null : () => unawaited(_openClassicUrl(url)),
+          onLongPress: url.isEmpty
+              ? null
+              : () => unawaited(copyToClipboard(context, url)),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: settingsProvider.highlightTouchTargets
+                        ? (theme.brightness == Brightness.light
+                                  ? theme.primaryColor
+                                  : theme.primaryColorLight)
+                              .withAlpha(
+                                theme.brightness == Brightness.light ? 20 : 40,
+                              )
+                        : null,
+                  ),
+                  padding: settingsProvider.highlightTouchTargets
+                      ? const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 6)
+                      : const EdgeInsetsDirectional.fromSTEB(0, 0, 0, 0),
+                  margin: const EdgeInsetsDirectional.fromSTEB(0, 0, 0, 0),
+                  child: Text(
+                    url,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      decoration: TextDecoration.underline,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          app.app.id,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelSmall,
+        ),
+        _buildClassicVersionInfo(app, onChanged: onChanged),
+        if (!small) const SizedBox(height: 85),
+      ],
+    );
+  }
+
+  Future<void> _showClassicInfoDialog(AppInMemory app) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          void refreshDialog() {
+            if (dialogContext.mounted) setDialogState(() {});
+          }
+
+          return AlertDialog(
+            scrollable: true,
+            content: SizedBox(
+              width: 360,
+              child: _buildClassicFullInfoColumn(
+                appsProvider.apps[app.app.id],
+                small: true,
+                onChanged: refreshDialog,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(tr('continue')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _scheduleClassicSheetMeasurement() {
+    if (_classicSheetMeasureScheduled) return;
+    _classicSheetMeasureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _classicSheetMeasureScheduled = false;
+      if (!mounted) return;
+      final box = _classicSheetKey.currentContext?.findRenderObject();
+      if (box is RenderBox && box.hasSize) {
+        final height = box.size.height;
+        if ((height - _classicSheetHeight).abs() > 0.5) {
+          setState(() => _classicSheetHeight = height);
+        }
+      }
+    });
+  }
+
+  double _classicPrimaryWidth(AppInMemory? app) {
+    final tt = Theme.of(context).textTheme;
+    double measure(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    var width = measure(_primaryActionLabel(app), tt.labelLarge);
+    final downloadSize = _classicDownloadSize(app);
+    if (downloadSize != null) {
+      width = math.max(width, measure(formatBytes(downloadSize), tt.bodySmall));
+    }
+    return math.max(64.0, width + 24);
+  }
+
+  Widget _buildClassicBottomSheet(
+    AppInMemory? app,
+    AppSource? source,
+    bool showAppWebpageFinal,
+    bool isVersionDetectionStandard,
+    bool trackOnly,
+    bool areDownloadsRunning,
+  ) {
+    _scheduleClassicSheetMeasurement();
+    final actions = app == null
+        ? <IconButton>[]
+        : _getSecondaryActions(
+            context,
+            app,
+            source,
+            appsProvider,
+            settingsProvider,
+            showAppWebpageFinal,
+            isVersionDetectionStandard,
+            trackOnly,
+            onShowInfo: () => unawaited(_showClassicInfoDialog(app)),
+            onOpenReleasePage: app.app.releaseUrl == null
+                ? null
+                : () => unawaited(_openClassicUrl(app.app.releaseUrl!)),
+          ).whereType<IconButton>().toList();
+
+    IconData? iconOf(IconButton button) => (button.icon as Icon).icon;
+    final leadingIcons = <IconData>{
+      Icons.edit,
+      Icons.settings,
+      Icons.done,
+      Icons.restore_rounded,
+    };
+    final leading = actions
+        .where((button) => leadingIcons.contains(iconOf(button)))
+        .toList();
+    final infoButtons = actions
+        .where((button) => iconOf(button) == Icons.more_horiz)
+        .toList();
+    final removeButtons = actions
+        .where((button) => iconOf(button) == Icons.delete_outline)
+        .toList();
+    final other = actions.where((button) {
+      final icon = iconOf(button);
+      return !leadingIcons.contains(icon) &&
+          icon != Icons.more_horiz &&
+          icon != Icons.delete_outline;
+    }).toList();
+    final remove = removeButtons.isEmpty ? null : removeButtons.first;
+    final info = infoButtons.isEmpty
+        ? null
+        : IconButton(
+            onPressed: infoButtons.first.onPressed,
+            icon: const Icon(Icons.more_horiz),
+            tooltip: tr('info'),
+          );
+    if (showAppWebpageFinal && app != null) {
+      other.add(
+        IconButton(
+          onPressed: () {
+            settingsProvider.selectionClick();
+            NavHelper.pushAppPage(
+              context,
+              widget.appId,
+              showOppositeOfPreferredView: !widget.showOppositeOfPreferredView,
+            );
+          },
+          icon: const Icon(Icons.open_in_full),
+          tooltip: tr('open'),
+        ),
+      );
+    }
+
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        _scheduleClassicSheetMeasurement();
+        return false;
+      },
+      child: SizeChangedLayoutNotifier(
+        child: SizedBox(
+          key: _classicSheetKey,
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final layout = classicDetailActionsForWidth(
+                        width: constraints.maxWidth,
+                        primaryWidth: _classicPrimaryWidth(app),
+                        leadingCount: leading.length,
+                        hasMenu: info != null || other.isNotEmpty,
+                        hasRemove: remove != null,
+                      );
+                      final menu = <IconButton>[
+                        if (info != null) info,
+                        ...leading.skip(layout.leadingCount),
+                        ...other,
+                        if (remove != null && !layout.showRemove) remove,
+                      ];
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          for (final button in leading.take(layout.leadingCount))
+                            SizedBox.square(dimension: 48, child: button),
+                          if (menu.length == 1 && info != null && menu.first == info)
+                            SizedBox.square(dimension: 48, child: info)
+                          else if (menu.isNotEmpty)
+                            SizedBox.square(
+                              dimension: 48,
+                              child: PopupMenuButton<int>(
+                                tooltip: tr('more'),
+                                icon: const Icon(Icons.more_horiz),
+                                onSelected: (index) => menu[index].onPressed?.call(),
+                                itemBuilder: (context) => [
+                                  for (var i = 0; i < menu.length; i++)
+                                    PopupMenuItem<int>(
+                                      value: i,
+                                      enabled: menu[i].onPressed != null,
+                                      child: Row(
+                                        children: [
+                                          menu[i].icon,
+                                          const SizedBox(width: 12),
+                                          Flexible(child: Text(menu[i].tooltip ?? '')),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          if (layout.leadingCount > 0 || menu.isNotEmpty)
+                            const SizedBox(width: 16),
+                          Expanded(
+                            child: _getPrimaryButton(
+                              context,
+                              app,
+                              areDownloadsRunning,
+                              classic: true,
+                            ),
+                          ),
+                          if (remove != null && layout.showRemove) ...[
+                            const SizedBox(width: 16),
+                            SizedBox.square(dimension: 48, child: remove),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                if (app?.downloadProgress != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            label: app!.downloadProgress! >= 0
+                                ? tr(
+                                    'percentProgress',
+                                    args: [app.downloadProgress!.toInt().toString()],
+                                  )
+                                : tr('installing'),
+                            child: LinearProgressIndicator(
+                              value: app.downloadProgress! >= 0
+                                  ? app.downloadProgress! / 100
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        if (app.downloadProgress! >= 0) ...[
+                          const SizedBox(width: AppSpacings.elementGap),
+                          DownloadCancelButton(
+                            onPressed: () => appsProvider.cancelDownload(widget.appId),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (app!.downloadProgress! >= 0 && app.downloadReceivedBytes != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        formatDownloadSize(
+                          app.downloadReceivedBytes,
+                          app.downloadTotalBytes,
+                        )!,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildActionsContent(
     AppInMemory? app,
     AppsProvider appsProvider,
@@ -1345,6 +2287,46 @@ class _AppPageState extends State<AppPage> {
     final hasAssets =
         app?.app.apkUrls.isNotEmpty == true ||
         app?.app.otherAssetUrls.isNotEmpty == true;
+
+    if (widget.onClose == null && !settingsProvider.isTV) {
+      _ensureClassicIcon(app);
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: _closePage,
+          ),
+        ),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        body: RefreshIndicator(
+          onRefresh: () async {
+            if (app != null) await getUpdate(context);
+          },
+          child: showAppWebpageFinal
+              ? _getAppWebView(context, app)
+              : CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(child: _buildClassicFullInfoColumn(app)),
+                    SliverPadding(
+                      padding: EdgeInsets.only(
+                        bottom: math.max(0.0, _classicSheetHeight - 85),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        bottomSheet: _buildClassicBottomSheet(
+          app,
+          source,
+          showAppWebpageFinal,
+          isVersionDetectionStandard,
+          trackOnly,
+          areDownloadsRunning,
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: _appScreenAppBar(title: app?.name ?? tr('app')),

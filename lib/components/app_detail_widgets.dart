@@ -23,11 +23,15 @@ String appInstalledVersionText(App? app) {
 class CertificateHashText extends StatelessWidget {
   final String packageName;
   final String hash;
+  final TextAlign? textAlign;
+  final TextStyle? style;
 
   const CertificateHashText({
     super.key,
     required this.packageName,
     required this.hash,
+    this.textAlign,
+    this.style,
   });
 
   @override
@@ -47,7 +51,11 @@ class CertificateHashText extends StatelessWidget {
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Text(hash, style: Theme.of(context).textTheme.bodySmall),
+          child: Text(
+            hash,
+            textAlign: textAlign,
+            style: style ?? Theme.of(context).textTheme.bodySmall,
+          ),
         ),
       ),
     );

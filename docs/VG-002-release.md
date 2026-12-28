@@ -20,10 +20,9 @@ Add the following repository Actions secrets
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
 
-Set the repository Actions variable `SIGNING_CERT_SHA256` to the certificate
-fingerprint obtained from a trusted copy of the keystore. Keep that keystore
-and its passwords in a secure backup. The same key is required for future
-Android updates. The workflow never publishes an unsigned or debug APK.
+Keep the keystore and its passwords in a secure backup. The same key is
+required for future Android updates. The workflow does not pin or verify a
+certificate fingerprint. The workflow never publishes an unsigned or debug APK.
 
 Local release builds can still use `android/key.properties`. Keep that file
 and the keystore outside Git.
@@ -37,13 +36,3 @@ is not uploaded or included in the release.
 The release package is `io.github.dodoko_yuria.vintanium`. It installs
 separately from VG-001 debug and Obtainium. Export the app list from the old
 installation, then import it into Vintanium before removing the old app.
-
-## Signing failures
-
-The prerelease checks the keystore before starting the Android build. If it
-cannot open the store, verify that `KEYSTORE_BASE64` encodes the raw keystore
-file and that `KEYSTORE_PASSWORD` opens that same file. A ZIP archive is not
-a keystore. If the private key cannot be unlocked, verify `KEY_ALIAS` and
-`KEY_PASSWORD`. PKCS#12 stores commonly use the store password for the key.
-Check `SIGNING_CERT_SHA256` against the certificate in your trusted copy.
-Never paste keys or passwords into logs or chat.

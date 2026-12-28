@@ -2,7 +2,7 @@ name: obtainium
 description: Get Android app updates straight from the source.
 publish_to: 'none'
 
-version: 1.7.6-0.1.1+2366
+version: 1.7.6-0.1.2+2367
 
 environment:
   sdk: ^3.12.0
@@ -88,7 +88,7 @@ dependency_overrides:
 
 flutter_launcher_icons:
   android: "ic_launcher"
-  image_path: "assets/graphics/icon.png"
+  image_path: "assets/graphics/icon_launcher.png"
   adaptive_icon_background: "#3A231B"
   adaptive_icon_foreground: "assets/graphics/icon_foreground.png"
   adaptive_icon_monochrome: "assets/graphics/icon_monochrome.png"

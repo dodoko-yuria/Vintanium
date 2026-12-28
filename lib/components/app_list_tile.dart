@@ -374,6 +374,8 @@ class AppListTile extends StatelessWidget {
     final showChangesFn = getChangeLogFn(context, _app);
     final hasUpdate = !_app.disabled && isAppUpdateable(_app, settingsProvider);
     final isTV = settingsProvider.isTV;
+    final classicStandard = classicPhoneStyle &&
+        settingsProvider.appListDensity == AppListDensity.standard;
     final updateHealthConfig = resolveUpdateHealthConfig(
       _app.additionalSettings,
       settingsProvider,
@@ -410,6 +412,7 @@ class AppListTile extends StatelessWidget {
                 settingsProvider: settingsProvider,
                 maxWidth: math.min(constraints.maxWidth / 3, 200),
                 showChangesFn: showChangesFn,
+                classicPhoneStyle: classicStandard,
               ),
             )
           else
@@ -418,6 +421,7 @@ class AppListTile extends StatelessWidget {
               settingsProvider: settingsProvider,
               maxWidth: math.min(constraints.maxWidth / 3, 200),
               showChangesFn: showChangesFn,
+              classicPhoneStyle: classicStandard,
             ),
         ],
       ),
@@ -539,6 +543,11 @@ class AppListTile extends StatelessWidget {
                 contentPadding: classicPhoneStyle
                     ? const EdgeInsets.symmetric(horizontal: 16)
                     : null,
+                minLeadingWidth: classicStandard ? 56 : null,
+                horizontalTitleGap: classicStandard ? 16 : null,
+                titleAlignment: classicStandard
+                    ? ListTileTitleAlignment.center
+                    : null,
                 tileColor: _app.pinned
                     ? Theme.of(
                         context,
@@ -557,7 +566,7 @@ class AppListTile extends StatelessWidget {
                           appId: _app.id,
                           installed: appInMemory.installedInfo != null,
                           appsProvider: appsProvider,
-                          size: metrics.iconSize,
+                          size: classicStandard ? 56 : metrics.iconSize,
                         );
                         // Keep TV rows a single focus stop: the icon's own
                         // InkWell must not become a separate focus target.
@@ -1105,12 +1114,14 @@ class _VersionLabel extends StatelessWidget {
   final SettingsProvider settingsProvider;
   final double maxWidth;
   final VoidCallback? showChangesFn;
+  final bool classicPhoneStyle;
 
   const _VersionLabel({
     required this.appInMemory,
     required this.settingsProvider,
     required this.maxWidth,
     required this.showChangesFn,
+    this.classicPhoneStyle = false,
   });
 
   @override
@@ -1126,6 +1137,8 @@ class _VersionLabel extends StatelessWidget {
     Widget content = Padding(
       padding: isDense
           ? const EdgeInsets.symmetric(horizontal: 4)
+          : classicPhoneStyle
+          ? const EdgeInsets.only(left: 4, top: 4, bottom: 4)
           : const EdgeInsets.all(4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1134,7 +1147,9 @@ class _VersionLabel extends StatelessWidget {
           Container(
             constraints: BoxConstraints(maxWidth: maxWidth),
             child: DefaultTextStyle.merge(
-              style: TextStyle(fontSize: isDense ? 11 : 14),
+              style: TextStyle(
+                fontSize: isDense ? 11 : classicPhoneStyle ? 12 : 14,
+              ),
               child: Directionality(
                 // The "old → new" version transition uses an LTR-only arrow
                 // glyph; under an RTL Directionality it gets bidi-mirrored
@@ -1160,7 +1175,7 @@ class _VersionLabel extends StatelessWidget {
             style: TextStyle(
               fontStyle: FontStyle.italic,
               color: updateColor,
-              fontSize: isDense ? 10 : 13,
+              fontSize: isDense ? 10 : classicPhoneStyle ? 12 : 13,
               decoration: showChangesFn == null
                   ? TextDecoration.none
                   : TextDecoration.underline,

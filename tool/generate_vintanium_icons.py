@@ -14,6 +14,21 @@ def save(image, path):
     image.save(path, format="PNG", optimize=True)
 
 
+def scale_launcher_foreground(foreground, alpha):
+    bounds = alpha.getbbox()
+    if bounds is None:
+        raise ValueError("The icon has no foreground")
+    mark = foreground.crop(bounds)
+    size = (round(mark.width * .78), round(mark.height * .78))
+    mark = mark.resize(size, RESAMPLE)
+    center_x = (bounds[0] + bounds[2]) / 2
+    center_y = (bounds[1] + bounds[3]) / 2
+    position = (round(center_x - mark.width / 2), round(center_y - mark.height / 2))
+    canvas = Image.new("RGBA", foreground.size)
+    canvas.alpha_composite(mark, position)
+    return canvas
+
+
 def outline_path(alpha):
     mask = alpha.resize((384, 384), RESAMPLE).point(lambda p: 255 if p >= 128 else 0)
     width, height = mask.size
@@ -99,8 +114,15 @@ def generate(root, source=None):
     monochrome.putalpha(alpha)
     for name, size in (("icon.png", 1024), ("icon-512x512.png", 512), ("icon_small.png", 128)):
         save(image.resize((size, size), RESAMPLE), graphics / name)
-    save(foreground.resize((1024, 1024), RESAMPLE), graphics / "icon_foreground.png")
-    save(monochrome.resize((1024, 1024), RESAMPLE), graphics / "icon_monochrome.png")
+    launcher_foreground = scale_launcher_foreground(foreground, alpha)
+    launcher_monochrome = Image.new("RGBA", image.size, (255, 255, 255, 0))
+    launcher_monochrome.putalpha(launcher_foreground.getchannel("A"))
+    launcher = Image.new("RGBA", image.size, (58, 35, 27, 255))
+    launcher.alpha_composite(launcher_foreground)
+    launcher = launcher.convert("RGB")
+    save(launcher.resize((1024, 1024), RESAMPLE), graphics / "icon_launcher.png")
+    save(launcher_foreground.resize((1024, 1024), RESAMPLE), graphics / "icon_foreground.png")
+    save(launcher_monochrome.resize((1024, 1024), RESAMPLE), graphics / "icon_monochrome.png")
 
     path = outline_path(alpha)
     svg = (
@@ -122,9 +144,9 @@ def generate(root, source=None):
         adaptive = round(108 * multiplier)
         notification = round(24 * multiplier)
         mipmap = res / ("mipmap-" + density)
-        save(image.resize((legacy, legacy), RESAMPLE), mipmap / "ic_launcher.png")
-        save(foreground.resize((adaptive, adaptive), RESAMPLE), mipmap / "ic_launcher_foreground.png")
-        save(monochrome.resize((adaptive, adaptive), RESAMPLE), mipmap / "ic_launcher_monochrome.png")
+        save(launcher.resize((legacy, legacy), RESAMPLE), mipmap / "ic_launcher.png")
+        save(launcher_foreground.resize((adaptive, adaptive), RESAMPLE), mipmap / "ic_launcher_foreground.png")
+        save(launcher_monochrome.resize((adaptive, adaptive), RESAMPLE), mipmap / "ic_launcher_monochrome.png")
         glyph = ImageOps.contain(mark, (round(notification * .78), round(notification * .78)), RESAMPLE)
         canvas = Image.new("RGBA", (notification, notification))
         canvas.alpha_composite(glyph, ((notification - glyph.width) // 2, (notification - glyph.height) // 2))

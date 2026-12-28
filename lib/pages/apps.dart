@@ -1183,81 +1183,123 @@ class AppsPageState extends State<AppsPage> {
       selectionActive: true,
     );
     final obtain = massObtainCallback(context, updates, installs, tracked);
-    Widget command(IconData icon, String tooltip, VoidCallback? onPressed) =>
-        IconButton(
-          tooltip: tooltip,
-          onPressed: onPressed,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-          icon: Icon(icon),
-        );
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: LayoutBuilder(
-          builder: (context, constraints) => Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: constraints.maxWidth >= 380 ? 8 : 0,
-            children: [
-              _getSelectAllButton(context, listedApps),
-              if (active)
-                Tooltip(
-                  message: tr('remove') + ' · ' + tr('filter') + ' · ' + tr('changeX', args: [tr('filter')]),
-                  triggerMode: TooltipTriggerMode.manual,
-                  child: Semantics(
-                    button: true,
-                    label: tr('remove') + ' · ' + tr('filter'),
-                    onTap: clearSearchAndFilter,
-                    onLongPress: () => showFilterDialog(context),
-                    child: InkResponse(
-                      excludeFromSemantics: true,
-                      onTap: clearSearchAndFilter,
-                      onLongPress: () => showFilterDialog(context),
-                      child: const SizedBox(
-                        width: 48, height: 48,
-                        child: Icon(Icons.search_off_rounded),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                command(Icons.search_rounded, tr('search'), _openClassicSearch),
-              const SizedBox(
-                width: 4, height: 24,
-                child: VerticalDivider(width: 4, thickness: 1),
-              ),
-              command(
-                Icons.file_download_outlined,
-                selecting ? tr('installUpdateSelectedApps') : tr('installUpdateApps'),
-                obtain == null ? null : () => _obtainClassicVisible(
-                  context, wasSelecting: selecting,
+    final cs = Theme.of(context).colorScheme;
+    Widget command(
+      IconData icon,
+      String tooltip,
+      VoidCallback? onPressed, {
+      Color? color,
+    }) => IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      color: color,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      icon: Icon(icon),
+    );
+    final search = active
+        ? Tooltip(
+            message: tr('remove') + ' · ' + tr('filter') + ' · ' + tr('changeX', args: [tr('filter')]),
+            triggerMode: TooltipTriggerMode.manual,
+            child: Semantics(
+              button: true,
+              label: tr('remove') + ' · ' + tr('filter'),
+              onTap: clearSearchAndFilter,
+              onLongPress: () => showFilterDialog(context),
+              child: InkResponse(
+                excludeFromSemantics: true,
+                onTap: clearSearchAndFilter,
+                onLongPress: () => showFilterDialog(context),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Icon(Icons.search_off_rounded, color: cs.primary),
                 ),
               ),
-              command(Icons.delete_outline, tr('removeSelectedApps'),
-                visibleSelection.isEmpty ? null : () {
-                  final apps = _classicSelectedApps();
-                  if (apps.isNotEmpty) {
-                    appsProvider.removeAppsWithModal(context, apps.toList());
-                  }
-                },
-              ),
-              command(Icons.category_outlined, tr('categorize'),
-                visibleSelection.isEmpty ? null : () {
-                  final apps = _classicSelectedApps();
-                  if (apps.isNotEmpty) launchCategorizeDialogCallback(context, apps)();
-                },
-              ),
-              command(Icons.more_horiz, tr('more'),
-                visibleSelection.isEmpty ? null : () {
-                  final apps = _classicSelectedApps();
-                  if (apps.isNotEmpty) {
-                    showMoreOptionsBottomSheet(context, apps, classic: true);
-                  }
-                },
-              ),
-            ],
+            ),
+          )
+        : command(Icons.search_rounded, tr('search'), _openClassicSearch, color: cs.primary);
+    final commands = [
+      command(
+        Icons.file_download_outlined,
+        selecting ? tr('installUpdateSelectedApps') : tr('installUpdateApps'),
+        obtain == null ? null : () => _obtainClassicVisible(
+          context, wasSelecting: selecting,
+        ),
+      ),
+      command(Icons.delete_outline, tr('removeSelectedApps'),
+        visibleSelection.isEmpty ? null : () {
+          final apps = _classicSelectedApps();
+          if (apps.isNotEmpty) {
+            appsProvider.removeAppsWithModal(context, apps.toList());
+          }
+        },
+      ),
+      command(Icons.category_outlined, tr('categorize'),
+        visibleSelection.isEmpty ? null : () {
+          final apps = _classicSelectedApps();
+          if (apps.isNotEmpty) launchCategorizeDialogCallback(context, apps)();
+        },
+      ),
+      command(Icons.more_horiz, tr('more'),
+        visibleSelection.isEmpty ? null : () {
+          final apps = _classicSelectedApps();
+          if (apps.isNotEmpty) {
+            showMoreOptionsBottomSheet(context, apps, classic: true);
+          }
+        },
+      ),
+    ];
+    return Material(
+      color: cs.surface,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: cs.outlineVariant, width: 0.5)),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 380 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 18;
+              final select = _getSelectAllButton(
+                context,
+                listedApps,
+                compactClassic: compact,
+              );
+              if (constraints.maxWidth < 310) {
+                return Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [select, search, ...commands],
+                );
+              }
+              return Padding(
+                padding: EdgeInsets.only(right: compact ? 4 : 16),
+                child: Row(
+                  children: [
+                    select,
+                    search,
+                    SizedBox(width: compact ? 2 : 10),
+                    SizedBox(
+                      height: 40,
+                      child: VerticalDivider(
+                        width: compact ? 4 : 12,
+                        thickness: 1,
+                        color: cs.outlineVariant,
+                      ),
+                    ),
+                    SizedBox(width: compact ? 4 : 10),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: commands,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -1266,8 +1308,9 @@ class AppsPageState extends State<AppsPage> {
 
   Widget _getSelectAllButton(
     BuildContext context,
-    List<AppInMemory> listedApps,
-  ) {
+    List<AppInMemory> listedApps, {
+    bool compactClassic = false,
+  }) {
     if (widget.classicPhoneLayout) {
       final selecting = !_classicSelectionIntent && selectedAppIds.isEmpty;
       final visible = listedApps.map((entry) => entry.app.id).toSet();
@@ -1281,30 +1324,39 @@ class AppsPageState extends State<AppsPage> {
         }
       }
       final enabled = !selecting || visible.isNotEmpty;
-      return Tooltip(
-        message: label,
-        child: Semantics(
-          button: true,
-          enabled: enabled,
-          label: label + ' (' + count.toString() + ')',
-          excludeSemantics: true,
-          onTap: enabled ? toggle : null,
-          child: InkWell(
-            onTap: enabled ? toggle : null,
-            child: SizedBox(
-              width: count >= 100 ? 60 : 48,
-              height: 48,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(selecting ? Icons.select_all_outlined : Icons.deselect_outlined),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(count > 999 ? '999+' : count.toString()),
-                    ),
-                  ),
-                ],
+      final cs = Theme.of(context).colorScheme;
+      return Semantics(
+        button: true,
+        enabled: enabled,
+        label: '$label ($count)',
+        excludeSemantics: true,
+        onTap: enabled ? toggle : null,
+        child: Tooltip(
+          message: label,
+          child: SizedBox(
+            width: compactClassic ? 48 : 64,
+            height: 48,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: cs.primary,
+                disabledForegroundColor: cs.onSurface.withValues(alpha: 0.38),
+                padding: compactClassic
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: enabled ? toggle : null,
+              icon: Icon(
+                selecting ? Icons.select_all_outlined : Icons.deselect_outlined,
+                size: compactClassic ? 20 : 24,
+              ),
+              label: SizedBox(
+                width: compactClassic ? 20 : 16,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(count > 999 ? '999+' : count.toString()),
+                ),
               ),
             ),
           ),
@@ -1686,6 +1738,46 @@ class AppsPageState extends State<AppsPage> {
       existingUpdateIdsAllOrSelected, newInstallIdsAllOrSelected,
       trackOnlyUpdateIdsAllOrSelected,
     );
+    final appBarActions = <Widget>[
+      if (settingsProvider.isTV)
+        IconButton(
+          onPressed: toggleSelectionMode,
+          icon: Icon(
+            _selectionMode
+                ? Icons.close_rounded
+                : Icons.checklist_rounded,
+          ),
+          tooltip: _selectionMode
+              ? tr('close')
+              : plural('action', 2),
+        ),
+      if (settingsProvider.isTV ||
+          settingsProvider.useRefreshButton)
+        ValueListenableBuilder<double?>(
+          valueListenable: appsProvider.refreshProgress,
+          builder: (context, refreshProgress, _) =>
+              refreshProgress == null
+              ? IconButton(
+                  onPressed: () =>
+                      refreshIndicatorKey.currentState?.show(),
+                  icon: const Icon(Icons.refresh_rounded),
+                  tooltip: tr('refresh'),
+                )
+              : IconButton(
+                  onPressed: appsProvider.cancelUpdateCheck,
+                  icon: const Icon(Icons.stop_rounded),
+                  tooltip: tr('cancel'),
+                ),
+        ),
+      if (widget.showSettingsButton)
+        IconButton(
+          onPressed: () {
+            NavHelper.pushSettingsPage(context);
+          },
+          icon: const Icon(Icons.settings_outlined),
+          tooltip: tr('settings'),
+        ),
+    ];
     return PopScope(
       canPop: !widget.isActive ||
           (selectedAppIds.isEmpty && !_selectionMode &&
@@ -1741,49 +1833,31 @@ class AppsPageState extends State<AppsPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 controller: scrollController,
                 slivers: <Widget>[
-                  CustomAppBar(
-                    title: tr('appsString'),
-                    actions: [
-                      if (settingsProvider.isTV)
-                        IconButton(
-                          onPressed: toggleSelectionMode,
-                          icon: Icon(
-                            _selectionMode
-                                ? Icons.close_rounded
-                                : Icons.checklist_rounded,
+                  if (widget.classicPhoneLayout)
+                    SliverAppBar(
+                      pinned: true,
+                      automaticallyImplyLeading: false,
+                      expandedHeight: 100,
+                      actions: appBarActions,
+                      flexibleSpace: FlexibleSpaceBar(
+                        expandedTitleScale: 1.5,
+                        titlePadding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
+                        title: Text(
+                          tr('appsString'),
+                          style: TextStyle(
+                            color: Theme.of(context).textTheme.bodyMedium?.color,
                           ),
-                          tooltip: _selectionMode
-                              ? tr('close')
-                              : plural('action', 2),
                         ),
-                      if (settingsProvider.isTV ||
-                          settingsProvider.useRefreshButton)
-                        ValueListenableBuilder<double?>(
-                          valueListenable: appsProvider.refreshProgress,
-                          builder: (context, refreshProgress, _) =>
-                              refreshProgress == null
-                              ? IconButton(
-                                  onPressed: () =>
-                                      refreshIndicatorKey.currentState?.show(),
-                                  icon: const Icon(Icons.refresh_rounded),
-                                  tooltip: tr('refresh'),
-                                )
-                              : IconButton(
-                                  onPressed: appsProvider.cancelUpdateCheck,
-                                  icon: const Icon(Icons.stop_rounded),
-                                  tooltip: tr('cancel'),
-                                ),
-                        ),
-                      if (widget.showSettingsButton)
-                        IconButton(
-                          onPressed: () {
-                            NavHelper.pushSettingsPage(context);
-                          },
-                          icon: const Icon(Icons.settings_outlined),
-                          tooltip: tr('settings'),
-                        ),
-                    ],
-                  ),
+                      ),
+                    )
+                  else
+                    CustomAppBar(
+                      title: tr('appsString'),
+                      actions: appBarActions,
+                    ),
                   if (!widget.classicPhoneLayout && appsProvider.apps.isNotEmpty)
                     _getSearchBarSliver(context, settingsProvider, listedApps),
                   if (banner != null) banner,

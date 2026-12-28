@@ -105,7 +105,7 @@ jobs:
           chmod 600 "$VINTANIUM_KEYSTORE_PATH"
           test -s "$VINTANIUM_KEYSTORE_PATH"
           unset KEYSTORE_BASE64
-          flutter build apk --release --flavor normal --no-pub
+          flutter build apk --release --flavor normal
           (cd android && ./gradlew :app:minifyNormalReleaseWithR8 --console=plain)
           test -s build/app/outputs/mapping/normalRelease/mapping.txt
       - name: Clean temporary signing files

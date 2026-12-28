@@ -51,6 +51,6 @@ jobs:
       - name: Check release R8 without signing
         run: |
           printf '\norg.gradle.daemon=false\norg.gradle.configuration-cache=false\norg.gradle.caching=false\n' >> android/gradle.properties
-          flutter build apk --release --flavor normal --no-pub
+          flutter build apk --release --flavor normal
           (cd android && ./gradlew :app:minifyNormalReleaseWithR8 --console=plain)
           test -s build/app/outputs/mapping/normalRelease/mapping.txt

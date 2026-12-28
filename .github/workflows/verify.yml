@@ -1,0 +1,56 @@
+name: Vintanium verification
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vintanium-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Install Android SDK components
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --licenses < <(yes) > /dev/null
+          if ! "$sdkmanager" "platforms;android-37.0"; then
+            "$sdkmanager" "platforms;android-37"
+          fi
+          "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - name: Check changed lines
+        run: git diff --check 8d070777d2faf9b6d7a188113055194642fd3184 HEAD
+      - name: Test release validation
+        run: python3 -m unittest discover -s tool -p 'test_vintanium_release.py'
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-pub
+      - name: Test
+        run: flutter test --no-pub
+      - name: Check release R8 without signing
+        run: |
+          printf '\norg.gradle.daemon=false\norg.gradle.configuration-cache=false\norg.gradle.caching=false\n' >> android/gradle.properties
+          flutter build apk --release --flavor normal --no-pub
+          (cd android && ./gradlew :app:minifyNormalReleaseWithR8 --console=plain)
+          test -s build/app/outputs/mapping/normalRelease/mapping.txt

@@ -155,7 +155,7 @@ ThemeData buildObtainiumTheme(
       ),
     ),
     navigationBarTheme: colorScheme.surface == Colors.black
-        ? NavigationBarThemeData(
+        ? const NavigationBarThemeData(
             backgroundColor: Colors.black,
             surfaceTintColor: Colors.transparent,
             elevation: 0,

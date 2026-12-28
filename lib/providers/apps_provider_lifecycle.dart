@@ -314,7 +314,7 @@ extension AppsProviderLifecycle on AppsProvider {
                   app = appFromStoredJson(
                     jsonDecode(await File(item.path).readAsString()),
                   );
-                  final prepared = await prepareVintaniumSelfAppForDevice(app!);
+                  final prepared = await prepareVintaniumSelfAppForDevice(app);
                   selfMigrated = !identical(prepared, app);
                   app = prepared;
                 } catch (err) {

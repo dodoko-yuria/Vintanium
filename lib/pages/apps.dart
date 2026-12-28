@@ -1112,12 +1112,12 @@ class AppsPageState extends State<AppsPage> {
     final active = !filter.isIdenticalTo(neutralFilter, settingsProvider);
     final conditions = <String>[
       if (filter.nameFilter.isNotEmpty) filter.nameFilter,
-      if (filter.authorFilter.isNotEmpty) tr('author') + ': ' + filter.authorFilter,
-      if (filter.idFilter.isNotEmpty) tr('appId') + ': ' + filter.idFilter,
-      if (filter.sourceFilter.isNotEmpty) tr('appSource') + ': ' + filter.sourceFilter,
+      if (filter.authorFilter.isNotEmpty) '${tr('author')}: ${filter.authorFilter}',
+      if (filter.idFilter.isNotEmpty) '${tr('appId')}: ${filter.idFilter}',
+      if (filter.sourceFilter.isNotEmpty) '${tr('appSource')}: ${filter.sourceFilter}',
       ...filter.categoryFilter,
-      if (!filter.includeUptodate) '− ' + tr('upToDateApps'),
-      if (!filter.includeNonInstalled) '− ' + tr('nonInstalledApps'),
+      if (!filter.includeUptodate) '− ${tr('upToDateApps')}',
+      if (!filter.includeNonInstalled) '− ${tr('nonInstalledApps')}',
     ];
     return SliverToBoxAdapter(
       child: Padding(
@@ -1137,7 +1137,7 @@ class AppsPageState extends State<AppsPage> {
                         isDense: true,
                         hintText: tr('search'),
                         suffixIcon: IconButton(
-                          tooltip: tr('remove') + ' · ' + tr('searchQuery'),
+                          tooltip: '${tr('remove')} · ${tr('searchQuery')}',
                           onPressed: () {
                             searchController.clear();
                             onSearchChanged('');
@@ -1811,7 +1811,7 @@ class AppsPageState extends State<AppsPage> {
                     ),
                   if (!widget.classicPhoneLayout && appsProvider.apps.isNotEmpty)
                     _getSearchBarSliver(context, settingsProvider, listedApps),
-                  if (banner != null) banner,
+                  ?banner,
                   if (widget.classicPhoneLayout && appsProvider.apps.isNotEmpty &&
                       (_searchExpanded || !filter.isIdenticalTo(neutralFilter, settingsProvider)))
                     _getClassicSearchSliver(),

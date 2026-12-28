@@ -8,13 +8,13 @@ import 'package:provider/provider.dart';
 void main() {
     testWidgets('only opted-in cards lose their background in hybrid mode', (tester) async {
         await tester.pumpWidget(
-            MaterialApp(
+            const MaterialApp(
                 home: Scaffold(
                     body: HybridSurface(
                         enabled: true,
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: const [
+                            children: [
                                 CardTile(flattenInHybrid: true, child: Text('Action')),
                                 CardTile(child: Text('Field')),
                             ],

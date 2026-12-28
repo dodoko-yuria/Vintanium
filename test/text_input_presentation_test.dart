@@ -46,7 +46,11 @@ void main() {
     expect(card.transparent, isTrue);
     final fields = find.byType(TextFormField);
     expect(fields, findsNWidgets(2));
-    expect(tester.widget<TextFormField>(fields.first).obscureText, isTrue);
+    final tokenInput = find.descendant(
+      of: fields.first,
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(tokenInput).obscureText, isTrue);
     expect(find.byIcon(Icons.open_in_new), findsOneWidget);
     final theme = Theme.of(tester.element(fields.first)).inputDecorationTheme;
     expect(theme.filled, isFalse);

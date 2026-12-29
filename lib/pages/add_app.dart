@@ -928,46 +928,48 @@ class AddAppPageState extends State<AddAppPage> {
         bottom: false,
         left: false,
         right: false,
-        child: CustomScrollView(
-        shrinkWrap: !settingsProvider.isTV,
-        slivers: <Widget>[
-          if (widget.onAppAdded == null || settingsProvider.isTV)
-            CustomAppBar(
-              title: tr(settingsProvider.isTV ? 'addApp' : 'add'),
-              classic: !settingsProvider.isTV,
-              compactExpandedTitle: !settingsProvider.isTV,
-              automaticallyImplyLeading: widget.onAppAdded == null,
-            ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                settingsProvider.isTV ? 0 : widget.onAppAdded != null ? 8 : 16,
-                16,
-                settingsProvider.isTV ? MediaQuery.of(context).padding.bottom : 16,
+        child: CompactTabBody(
+          title: widget.onAppAdded != null && !settingsProvider.isTV ? tr('add') : null,
+          child: CustomScrollView(
+            shrinkWrap: !settingsProvider.isTV,
+            slivers: <Widget>[
+              if (widget.onAppAdded == null || settingsProvider.isTV)
+                CustomAppBar(
+                  title: tr(settingsProvider.isTV ? 'addApp' : 'add'),
+                  classic: !settingsProvider.isTV,
+                  compactExpandedTitle: !settingsProvider.isTV,
+                  automaticallyImplyLeading: widget.onAppAdded == null,
+                ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    settingsProvider.isTV ? 0 : widget.onAppAdded != null ? 8 : 16,
+                    16,
+                    settingsProvider.isTV ? MediaQuery.of(context).padding.bottom : 16,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildUrlRow(context, settingsProvider, doingSomething),
+                      if (pickedSource != null) ...[
+                        SizedBox(height: settingsProvider.isTV ? 13 : 16),
+                        _buildSourceOverrideField(context),
+                      ],
+                      if (shouldShowSearchBar) ...[
+                        SizedBox(height: settingsProvider.isTV ? 13 : 16),
+                        _buildSearchRow(doingSomething),
+                      ],
+                      if (pickedSource != null) _buildSourceNoteCard(context),
+                      if (pickedSource != null)
+                        _getAdditionalOptsCol(context, settingsProvider),
+                    ],
+                  ),
+                ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildUrlRow(context, settingsProvider, doingSomething),
-                  if (pickedSource != null) ...[
-                    SizedBox(height: settingsProvider.isTV ? 13 : 16),
-                    _buildSourceOverrideField(context),
-                  ],
-                  if (shouldShowSearchBar) ...[
-                    SizedBox(height: settingsProvider.isTV ? 13 : 16),
-                    _buildSearchRow(doingSomething),
-                  ],
-                  if (pickedSource != null) _buildSourceNoteCard(context),
-                  if (pickedSource != null)
-                    _getAdditionalOptsCol(context, settingsProvider),
-                ],
-              ),
-            ),
-          ),
-        ],
-      )),
+            ],
+          ))),
     );
   }
 

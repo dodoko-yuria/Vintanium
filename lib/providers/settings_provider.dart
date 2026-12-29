@@ -967,6 +967,13 @@ class SettingsProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  bool get useNewActionsPanel => _getBool('useNewActionsPanel') ?? true;
+
+  set useNewActionsPanel(bool value) {
+    prefs?.setBool('useNewActionsPanel', value);
+    notifyListeners();
+  }
+
   AppActionsPosition get appActionsPosition {
     final stored = _getString('appActionsPosition');
     if (stored != null && AppActionsPosition.values.any((p) => p.name == stored)) {

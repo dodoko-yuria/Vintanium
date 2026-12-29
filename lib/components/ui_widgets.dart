@@ -749,6 +749,7 @@ class ActionListTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool autoPop;
   final bool transparent;
+  final Color? iconColor;
   final BorderRadius? borderRadius;
 
   const ActionListTile({
@@ -759,6 +760,7 @@ class ActionListTile extends StatelessWidget {
     this.onTap,
     this.autoPop = false,
     this.transparent = false,
+    this.iconColor,
     this.borderRadius,
   });
 
@@ -772,7 +774,7 @@ class ActionListTile extends StatelessWidget {
       shape: tileShape,
       child: ListTile(
         tileColor: transparent ? Colors.transparent : null,
-        leading: Icon(icon),
+        leading: Icon(icon, color: onTap == null ? null : iconColor),
         title: Text(label),
         trailing: trailing,
         enabled: onTap != null,
@@ -783,6 +785,76 @@ class ActionListTile extends StatelessWidget {
                 if (autoPop) Navigator.of(context).pop();
                 onTap?.call();
               },
+      ),
+    );
+  }
+}
+
+class CompactTabBody extends StatelessWidget {
+  const CompactTabBody({super.key, required this.title, required this.child});
+
+  final String? title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (title == null) return child;
+    return Column(
+      children: [
+        CompactPageHeader(title: title!),
+        Expanded(child: child),
+      ],
+    );
+  }
+}
+
+class CompactPageHeader extends StatelessWidget {
+  const CompactPageHeader({
+    super.key,
+    required this.title,
+    this.titleColor,
+    this.leading,
+    this.actions = const [],
+  });
+
+  final String title;
+  final Color? titleColor;
+  final Widget? leading;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: leading == null ? 16 : 4,
+            end: 4,
+          ),
+          child: Row(
+            children: [
+              if (leading != null) leading!,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: titleColor ?? theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+              ...actions,
+            ],
+          ),
+        ),
       ),
     );
   }

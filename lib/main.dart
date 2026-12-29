@@ -159,6 +159,7 @@ void main() async {
         systemNavigationBarColor: Colors.transparent,
         statusBarColor: Colors.transparent,
         systemStatusBarContrastEnforced: false,
+        systemNavigationBarContrastEnforced: false,
       ),
     );
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
@@ -399,12 +400,15 @@ class _ObtainiumState extends State<Obtainium> {
             // Geometric D-pad navigation, tuned for TV's two-pane layout and
             // remote-control usage. Left on the default reading-order policy
             // for touch devices.
-            return isTV
-                ? FocusTraversalGroup(
-                    policy: WidgetOrderTraversalPolicy(),
-                    child: content,
-                  )
-                : content;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: systemUiStyleFor(Theme.of(context).colorScheme),
+              child: isTV
+                  ? FocusTraversalGroup(
+                      policy: WidgetOrderTraversalPolicy(),
+                      child: content,
+                    )
+                  : content,
+            );
           },
         );
       },

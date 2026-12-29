@@ -146,6 +146,8 @@ class AppIconWidget extends StatefulWidget {
   final AppsProvider appsProvider;
   final double size;
   final bool classicPhoneStyle;
+  final VoidCallback? onSelect;
+  final bool selected;
 
   const AppIconWidget({
     super.key,
@@ -154,6 +156,8 @@ class AppIconWidget extends StatefulWidget {
     required this.appsProvider,
     this.size = 44,
     this.classicPhoneStyle = false,
+    this.onSelect,
+    this.selected = false,
   });
 
   @override
@@ -192,15 +196,33 @@ class _AppIconWidgetState extends State<AppIconWidget> {
     }
 
     return AppIconAction(
-      semanticLabel: widget.installed
+      semanticLabel: widget.onSelect != null
+          ? tr(widget.selected ? 'deselectX' : 'selectX', args: [labelName])
+          : widget.installed
           ? tr('openApp', args: [labelName])
           : labelName,
-      enabled: widget.installed,
-      onTap: widget.installed
+      enabled: widget.onSelect != null || widget.installed,
+      onTap: widget.onSelect ?? (widget.installed
           ? () => packageManager.openApp(widget.appId)
-          : null,
-      onLongPress: openDetails,
-      child: FutureBuilder(
+          : null),
+      onLongPress: widget.onSelect ?? openDetails,
+      child: widget.selected
+          ? SizedBox(
+              width: widget.size,
+              height: widget.size,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.check_rounded,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                  size: widget.size * 0.65,
+                ),
+              ),
+            )
+          : FutureBuilder(
         future: _iconFuture,
         builder: (ctx, val) {
           final bytes = widget.appsProvider.apps[widget.appId]?.icon;
@@ -291,6 +313,8 @@ class AppListTile extends StatelessWidget {
   /// enclosing card's (or group segment's) corners. Falls back to the theme.
   final BorderRadius? borderRadius;
   final bool classicPhoneStyle;
+  final bool actionSelectionEnabled;
+  final bool actionSelectionActive;
 
   const AppListTile({
     super.key,
@@ -305,6 +329,8 @@ class AppListTile extends StatelessWidget {
     this.selectionMode = false,
     this.borderRadius,
     this.classicPhoneStyle = false,
+    this.actionSelectionEnabled = false,
+    this.actionSelectionActive = false,
   });
 
   App get _app => appInMemory.app;
@@ -609,7 +635,7 @@ class AppListTile extends StatelessWidget {
                     ? null
                     : metrics.minVerticalPadding,
                 dense: classicStandard ? null : metrics.isDense,
-                leading: metrics.isDense
+                leading: metrics.isDense && !actionSelectionEnabled
                     ? null
                     : () {
                         final icon = AppIconWidget(
@@ -618,6 +644,8 @@ class AppListTile extends StatelessWidget {
                           appsProvider: appsProvider,
                           size: metrics.iconSize,
                           classicPhoneStyle: classicStandard,
+                          onSelect: actionSelectionEnabled ? onToggleSelected : null,
+                          selected: actionSelectionEnabled && multiSelected,
                         );
                         // Keep TV rows a single focus stop: the icon's own
                         // InkWell must not become a separate focus target.
@@ -675,7 +703,9 @@ class AppListTile extends StatelessWidget {
                         children: [_authorText(), _repoMovedRow(context)],
                       )
                     : _authorText(),
-                trailing: downloadProgress != null
+                trailing: actionSelectionActive
+                    ? IgnorePointer(child: ExcludeSemantics(child: trailingRow))
+                    : downloadProgress != null
                     ? DownloadProgressTrailing(
                         progress: downloadProgress,
                         receivedBytes: appInMemory.downloadReceivedBytes,
@@ -720,7 +750,7 @@ class AppListTile extends StatelessWidget {
           ),
         );
 
-        return disableSwipe || downloadProgress != null
+        return disableSwipe || actionSelectionActive || downloadProgress != null
             ? tileChild
             : Dismissible(
                 key: ValueKey(appId),

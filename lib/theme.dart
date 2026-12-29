@@ -3,6 +3,20 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+SystemUiOverlayStyle systemUiStyleFor(ColorScheme scheme) {
+  final icons = scheme.brightness == Brightness.dark
+      ? Brightness.light
+      : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: icons,
+    systemStatusBarContrastEnforced: false,
+    systemNavigationBarContrastEnforced: false,
+  );
+}
+
 /// Builds the app-wide Material 3 Expressive [ThemeData] for a given
 /// [colorScheme]. Expressive character lives here (large rounded shapes,
 /// emphasized motion, updated M3 component looks) so it propagates to every
@@ -141,18 +155,7 @@ ThemeData buildObtainiumTheme(
       shadowColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      systemOverlayStyle: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: colorScheme.brightness == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness: colorScheme.brightness == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
-        systemStatusBarContrastEnforced: false,
-        systemNavigationBarContrastEnforced: false,
-      ),
+      systemOverlayStyle: systemUiStyleFor(colorScheme),
     ),
     navigationBarTheme: colorScheme.surface == Colors.black
         ? const NavigationBarThemeData(

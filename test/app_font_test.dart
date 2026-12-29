@@ -61,6 +61,26 @@ void main() {
     expect(provider.prefs!.getBool('skipBulkUpdateConfirmation'), isTrue);
   });
 
+  test('new actions panel defaults on and preserves the classic position', () async {
+    final provider = await _providerWith({});
+    expect(provider.useNewActionsPanel, isTrue);
+    expect(provider.appActionsPosition, AppActionsPosition.top);
+
+    var notifications = 0;
+    provider.addListener(() => notifications++);
+    provider.appActionsPosition = AppActionsPosition.bottom;
+    provider.useNewActionsPanel = false;
+
+    final reloaded = SettingsProvider()
+      ..prefs = await SharedPreferences.getInstance();
+    expect(reloaded.useNewActionsPanel, isFalse);
+    expect(reloaded.appActionsPosition, AppActionsPosition.bottom);
+    reloaded.useNewActionsPanel = true;
+    expect(provider.useNewActionsPanel, isTrue);
+    expect(provider.appActionsPosition, AppActionsPosition.bottom);
+    expect(notifications, 2);
+  });
+
   test('app actions position persists and notifies listeners', () async {
     final provider = await _providerWith({});
     var notifications = 0;

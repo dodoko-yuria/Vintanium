@@ -15,6 +15,27 @@ void main() {
         expect(selection.trackedDefault, isFalse);
     });
 
+    test('confirmation defaults select only installed updates on every opening', () {
+        final selection = BulkUpdateSelection(
+            updates: List.generate(15, (i) => 'update$i'),
+            installs: List.generate(16, (i) => 'install$i'),
+            tracked: ['tracked'],
+        );
+        final defaults = {
+            'updates': selection.updateDefault,
+            'installs': selection.installDefault,
+            'trackonlies': selection.trackedDefault,
+        };
+
+        expect(selection.total, 32);
+        expect(selection.selected(defaults), selection.updates);
+        expect(selection.selected({'installs': true}), hasLength(16));
+        expect(selection.selected({'trackonlies': true}), {'tracked'});
+        expect(selection.selected({}), isEmpty);
+        expect(selection.installDefault, isFalse);
+        expect(selection.trackedDefault, isFalse);
+    });
+
     test('installs and tracked apps are never selected by default', () {
         final installs = BulkUpdateSelection(
             updates: const [],

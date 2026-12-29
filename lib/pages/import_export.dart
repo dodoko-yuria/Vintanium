@@ -272,22 +272,24 @@ class ImportExportTab extends StatelessWidget {
         bottom: false,
         left: false,
         right: false,
-        child: CustomScrollView(
-        slivers: [
-          if (!isTabRoot || isTV)
-            CustomAppBar(
-              title: tr('importExport'),
-              automaticallyImplyLeading: false,
-            ),
-          SliverPadding(
-            padding: isTV ? AppPaddings.page : EdgeInsets.zero,
-            sliver: const SliverToBoxAdapter(child: ImportExportContent()),
-          ),
-          SliverToBoxAdapter(
-            child: SizedBox(height: MediaQuery.of(context).padding.bottom),
-          ),
-        ],
-      )),
+        child: CompactTabBody(
+          title: isTabRoot && !isTV ? tr('importExport') : null,
+          child: CustomScrollView(
+            slivers: [
+              if (!isTabRoot || isTV)
+                CustomAppBar(
+                  title: tr('importExport'),
+                  automaticallyImplyLeading: false,
+                ),
+              SliverPadding(
+                padding: isTV ? AppPaddings.page : EdgeInsets.zero,
+                sliver: const SliverToBoxAdapter(child: ImportExportContent()),
+              ),
+              SliverToBoxAdapter(
+                child: SizedBox(height: MediaQuery.of(context).padding.bottom),
+              ),
+            ],
+          ))),
     ));
   }
 }
@@ -317,6 +319,7 @@ class _ImportSectionState extends State<ImportSection> {
       ActionListTile(
         transparent: true,
         icon: Icons.download_outlined,
+          iconColor: Theme.of(context).colorScheme.primary,
         label: tr('obtainiumImport'),
         onTap: importInProgress ? null : () => _runObtainiumImport(context),
       ),
@@ -324,12 +327,14 @@ class _ImportSectionState extends State<ImportSection> {
         ActionListTile(
           transparent: true,
           icon: Icons.folder_open_outlined,
+          iconColor: Theme.of(context).colorScheme.primary,
           label: tr('importFromDownloads'),
           onTap: importInProgress ? null : () => _runDownloadsImport(context),
         ),
       ActionListTile(
         transparent: true,
         icon: Icons.format_list_bulleted_outlined,
+          iconColor: Theme.of(context).colorScheme.primary,
         label: tr('importFromURLList'),
         onTap: importInProgress
             ? null
@@ -345,6 +350,7 @@ class _ImportSectionState extends State<ImportSection> {
         (source) => ActionListTile(
           transparent: true,
           icon: Icons.cloud_download_outlined,
+          iconColor: Theme.of(context).colorScheme.primary,
           label: tr('importX', args: [source.name]),
           onTap: importInProgress ? null : () => _runMassSourceImport(context, source),
         ),
@@ -695,6 +701,7 @@ class _ExportSectionState extends State<ExportSection> {
             isLast: false,
             child: ActionListTile(
               icon: Icons.folder_open_outlined,
+          iconColor: Theme.of(context).colorScheme.primary,
               label: tr('pickExportDir'),
               trailing: snapshot.data != null
                   ? Icon(
@@ -715,6 +722,7 @@ class _ExportSectionState extends State<ExportSection> {
               isLast: false,
               child: ActionListTile(
                 icon: Icons.download_outlined,
+          iconColor: Theme.of(context).colorScheme.primary,
                 label: tr('useDownloadsFolder'),
                 trailing: exportDirKey == kDownloadsExportDir
                     ? Icon(
@@ -737,6 +745,7 @@ class _ExportSectionState extends State<ExportSection> {
             isLast: snapshot.data == null,
             child: ActionListTile(
               icon: Icons.upload_outlined,
+          iconColor: Theme.of(context).colorScheme.primary,
               label: tr('obtainiumExport'),
               onTap: snapshot.data == null || exportInProgress
                   ? null

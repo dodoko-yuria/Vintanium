@@ -307,34 +307,36 @@ class _SettingsPageState extends State<SettingsPage> {
         bottom: false,
         left: false,
         right: false,
-        child: CustomScrollView(
-        slivers: <Widget>[
-          if (!widget.isTabRoot)
-            CustomAppBar(title: tr('settings')),
-          SliverPadding(
-            padding: settingsProvider.isTV ? AppPaddings.page : EdgeInsets.zero,
-            sliver: SliverToBoxAdapter(
-              child: settingsProvider.prefs == null
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  : _buildLandingList(context, sdk, showBgSection),
-            ),
-          ),
-          if (settingsProvider.isTV)
-            SliverToBoxAdapter(
-              child: SizedBox(height: MediaQuery.of(context).padding.bottom),
-            )
-          else
-            const SliverSafeArea(
-              top: false,
-              left: false,
-              right: false,
-              sliver: SliverToBoxAdapter(child: SizedBox(height: AppSpacings.sm)),
-            ),
-        ],
-      )),
+        child: CompactTabBody(
+          title: widget.isTabRoot ? tr('settings') : null,
+          child: CustomScrollView(
+            slivers: <Widget>[
+              if (!widget.isTabRoot)
+                CustomAppBar(title: tr('settings')),
+              SliverPadding(
+                padding: settingsProvider.isTV ? AppPaddings.page : EdgeInsets.zero,
+                sliver: SliverToBoxAdapter(
+                  child: settingsProvider.prefs == null
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      : _buildLandingList(context, sdk, showBgSection),
+                ),
+              ),
+              if (settingsProvider.isTV)
+                SliverToBoxAdapter(
+                  child: SizedBox(height: MediaQuery.of(context).padding.bottom),
+                )
+              else
+                const SliverSafeArea(
+                  top: false,
+                  left: false,
+                  right: false,
+                  sliver: SliverToBoxAdapter(child: SizedBox(height: AppSpacings.sm)),
+                ),
+            ],
+          ))),
     ));
   }
 
@@ -1285,27 +1287,33 @@ class _SettingsPageState extends State<SettingsPage> {
           },
         ),
       ),
-      _fieldTile(
-        context,
-        TvDropdownMenu<AppActionsPosition>(
-          expandedInsets: EdgeInsets.zero,
-          label: Text(tr('appActionsPosition')),
-          initialSelection: settingsProvider.appActionsPosition,
-          dropdownMenuEntries: [
-            DropdownMenuEntry(
-              value: AppActionsPosition.top,
-              label: tr('appActionsPositionTop'),
-            ),
-            DropdownMenuEntry(
-              value: AppActionsPosition.bottom,
-              label: tr('appActionsPositionBottom'),
-            ),
-          ],
-          onSelected: (value) {
-            if (value != null) settingsProvider.appActionsPosition = value;
-          },
-        ),
+      ToggleTile(
+        label: tr('newActionsPanel'),
+        value: settingsProvider.useNewActionsPanel,
+        onChanged: (value) => settingsProvider.useNewActionsPanel = value,
       ),
+      if (!settingsProvider.useNewActionsPanel)
+        _fieldTile(
+          context,
+          TvDropdownMenu<AppActionsPosition>(
+            expandedInsets: EdgeInsets.zero,
+            label: Text(tr('appActionsPosition')),
+            initialSelection: settingsProvider.appActionsPosition,
+            dropdownMenuEntries: [
+              DropdownMenuEntry(
+                value: AppActionsPosition.top,
+                label: tr('appActionsPositionTop'),
+              ),
+              DropdownMenuEntry(
+                value: AppActionsPosition.bottom,
+                label: tr('appActionsPositionBottom'),
+              ),
+            ],
+            onSelected: (value) {
+              if (value != null) settingsProvider.appActionsPosition = value;
+            },
+          ),
+        ),
       _fieldTile(
         context,
         TvDropdownMenu<ActionBannerMode>(

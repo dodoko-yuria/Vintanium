@@ -64,10 +64,16 @@ void main() {
             ),
             {'a'},
         );
+        final reconciled = appListActionIds(
+            visibleIds: visible.map((entry) => entry.app.id),
+            selectedIds: {'a', 'b', 'c'},
+            selectionActive: true,
+        );
+        expect(reconciled, {'a', 'c'});
         expect(
             appListActionIds(
                 visibleIds: const [],
-                selectedIds: {'a', 'b'},
+                selectedIds: reconciled,
                 selectionActive: true,
             ),
             isEmpty,

@@ -33,9 +33,12 @@ class BulkUpdateSelection {
             values['installs'] == true ||
             values['trackonlies'] == true;
 
-    Set<String> selected(Map<String, dynamic> values) => {
-        if (values['updates'] == true) ...updates,
-        if (values['installs'] == true) ...installs,
-        if (values['trackonlies'] == true) ...tracked,
+    Set<String> selected(Map<String, dynamic> values, {BulkUpdateSelection? current}) => {
+        if (values['updates'] == true)
+            ...updates.where((current ?? this).updates.contains),
+        if (values['installs'] == true)
+            ...installs.where((current ?? this).installs.contains),
+        if (values['trackonlies'] == true)
+            ...tracked.where((current ?? this).tracked.contains),
     };
 }

@@ -72,6 +72,28 @@ void main() {
         expect(BulkUpdateSelection.hasSelection({'trackonlies': true}), isTrue);
     });
 
+    test('confirmation excludes moved, missing and newly visible apps', () {
+        final original = BulkUpdateSelection(
+            updates: ['update', 'removed', 'uninstalled'],
+            installs: ['install', 'nowTracked'],
+            tracked: ['tracked', 'nowInstalled'],
+        );
+        final current = BulkUpdateSelection(
+            updates: ['update', 'new', 'nowInstalled'],
+            installs: ['install', 'uninstalled'],
+            tracked: ['tracked', 'nowTracked'],
+        );
+        expect(original.selected({'updates': true}, current: current), {'update'});
+        expect(
+            original.selected({
+                'updates': true,
+                'installs': true,
+                'trackonlies': true,
+            }, current: current),
+            {'update', 'install', 'tracked'},
+        );
+    });
+
     test('empty groups have no default selection', () {
         final selection = BulkUpdateSelection(
             updates: const [],

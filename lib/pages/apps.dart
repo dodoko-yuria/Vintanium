@@ -154,13 +154,13 @@ class AppsPageState extends State<AppsPage> {
   }
 
   void selectAllVisible() {
+    _applyPendingSearch();
     final ids = _classicVisibleApps().map((app) => app.id).toSet();
-    if (ids.isEmpty) return;
     setState(() {
       selectedAppIds = ids;
-      _classicSelectionIntent = true;
+      _classicSelectionIntent = ids.isNotEmpty;
     });
-    widget.onSelectionChanged?.call(true);
+    widget.onSelectionChanged?.call(ids.isNotEmpty);
   }
 
   Future<void> _runSelectionAction(Future<void> Function() action) async {
@@ -224,37 +224,22 @@ class AppsPageState extends State<AppsPage> {
     Set<String> existingUpdates,
     Set<String> targetIds,
   ) {
-    var existingUpdateIdsAllOrSelected =
-        existingUpdates.where(targetIds.contains).toList();
-    var newInstallIdsAllOrSelected = appsProvider
+    final tracked = <String>{};
+    bool isNotTrackOnly(String id) {
+      if (appsProvider.apps[id]!.app.settings.getBool('trackOnly')) {
+        tracked.add(id);
+        return false;
+      }
+      return true;
+    }
+
+    final updates = existingUpdates.where(targetIds.contains).where(isNotTrackOnly).toList();
+    final installs = appsProvider
         .findAppIdsWithPendingUpdates(nonInstalledOnly: true)
         .where(targetIds.contains)
+        .where(isNotTrackOnly)
         .toList();
-
-    final List<String> trackOnlyUpdateIdsAllOrSelected = [];
-    for (var id in existingUpdateIdsAllOrSelected) {
-      if (appsProvider.apps[id]!.app.settings.getBool('trackOnly')) {
-        trackOnlyUpdateIdsAllOrSelected.add(id);
-      }
-    }
-    for (var id in newInstallIdsAllOrSelected) {
-      if (appsProvider.apps[id]!.app.settings.getBool('trackOnly') &&
-          !trackOnlyUpdateIdsAllOrSelected.contains(id)) {
-        trackOnlyUpdateIdsAllOrSelected.add(id);
-      }
-    }
-    existingUpdateIdsAllOrSelected = existingUpdateIdsAllOrSelected
-        .where((id) => !trackOnlyUpdateIdsAllOrSelected.contains(id))
-        .toList();
-    newInstallIdsAllOrSelected = newInstallIdsAllOrSelected
-        .where((id) => !trackOnlyUpdateIdsAllOrSelected.contains(id))
-        .toList();
-
-    return (
-      existingUpdateIdsAllOrSelected,
-      newInstallIdsAllOrSelected,
-      trackOnlyUpdateIdsAllOrSelected,
-    );
+    return (updates, installs, tracked.toList());
   }
 
   (Map<String?, List<int>>, List<String?>) _buildGroups(
@@ -422,10 +407,24 @@ class AppsPageState extends State<AppsPage> {
           validateValues: BulkUpdateSelection.hasSelection,
         ),
       );
-      if (values == null || !context.mounted) return;
-      final selected = selection.selected(values);
+      if (values == null || !mounted || !context.mounted) return;
+      BulkUpdateSelection? current;
+      if (widget.classicPhoneLayout) {
+        final (currentUpdates, currentInstalls, currentTracked) =
+            _computeUpdateIdSets(
+              appsProvider,
+              appsProvider.findAppIdsWithPendingUpdates(installedOnly: true).toSet(),
+              _classicActionIds(),
+            );
+        current = BulkUpdateSelection(
+          updates: currentUpdates,
+          installs: currentInstalls,
+          tracked: currentTracked,
+        );
+      }
+      final selected = selection.selected(values, current: current);
       if (selected.isEmpty) return;
-      if (mounted) setState(() {});
+      setState(() {});
       await _obtainApps(selected.toList(), context);
     } finally {
       if (mounted) setState(() => _bulkActionInProgress = false);
@@ -1117,9 +1116,16 @@ class AppsPageState extends State<AppsPage> {
 
   Set<App> _classicSelectedApps() {
     if (!_classicSelectionIntent && selectedAppIds.isEmpty) return {};
+    if (searchController.text != filter.nameFilter) setState(_applyPendingSearch);
     return _classicVisibleApps()
         .where((app) => selectedAppIds.contains(app.id)).toSet();
   }
+
+  Set<String> _classicActionIds() => appListActionIds(
+    visibleIds: _classicVisibleApps().map((app) => app.id),
+    selectedIds: selectedAppIds,
+    selectionActive: _classicSelectionIntent || selectedAppIds.isNotEmpty,
+  );
 
   void _obtainClassicVisible(BuildContext context, {required bool wasSelecting}) {
     if (searchController.text != filter.nameFilter) {
@@ -1130,11 +1136,7 @@ class AppsPageState extends State<AppsPage> {
     if (!mounted || (wasSelecting && !_classicSelectionIntent && selectedAppIds.isEmpty)) {
       return;
     }
-    final ids = appListActionIds(
-      visibleIds: _classicVisibleApps().map((app) => app.id),
-      selectedIds: selectedAppIds,
-      selectionActive: _classicSelectionIntent || selectedAppIds.isNotEmpty,
-    );
+    final ids = _classicActionIds();
     final updates = appsProvider
         .findAppIdsWithPendingUpdates(installedOnly: true).toSet();
     final (existing, installs, tracked) = _computeUpdateIdSets(appsProvider, updates, ids);
@@ -1571,7 +1573,7 @@ class AppsPageState extends State<AppsPage> {
       final enabled = !selecting || visible.isNotEmpty;
       void toggle() {
         if (selecting) {
-          selectThese(_classicVisibleApps());
+          selectAllVisible();
         } else {
           clearSelected();
         }

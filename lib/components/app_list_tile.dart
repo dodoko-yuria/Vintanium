@@ -148,6 +148,7 @@ class AppIconWidget extends StatefulWidget {
   final bool classicPhoneStyle;
   final VoidCallback? onSelect;
   final bool selected;
+  final bool? showSelectionIndicator;
 
   const AppIconWidget({
     super.key,
@@ -158,6 +159,7 @@ class AppIconWidget extends StatefulWidget {
     this.classicPhoneStyle = false,
     this.onSelect,
     this.selected = false,
+    this.showSelectionIndicator,
   });
 
   @override
@@ -206,7 +208,7 @@ class _AppIconWidgetState extends State<AppIconWidget> {
           ? () => packageManager.openApp(widget.appId)
           : null),
       onLongPress: widget.onSelect ?? openDetails,
-      child: widget.selected
+      child: (widget.showSelectionIndicator ?? widget.selected)
           ? SizedBox(
               width: widget.size,
               height: widget.size,
@@ -647,7 +649,9 @@ class AppListTile extends StatelessWidget {
                           size: metrics.iconSize,
                           classicPhoneStyle: classicStandard,
                           onSelect: iconSelectionEnabled ? onToggleSelected : null,
-                          selected: actionSelectionEnabled && multiSelected,
+                          selected: multiSelected,
+                          showSelectionIndicator:
+                              actionSelectionEnabled && multiSelected,
                         );
                         // Keep TV rows a single focus stop: the icon's own
                         // InkWell must not become a separate focus target.

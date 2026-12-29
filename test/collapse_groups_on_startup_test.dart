@@ -173,38 +173,39 @@ void main() {
     expect(find.text('Some Game'), findsOneWidget);
     expect(find.text('Some Tool'), findsOneWidget);
   });
-  testWidgets('classic groups expand and the footer selects visible apps', (
-    tester,
-  ) async {
-    await pumpPageThenLoadApps(
-      tester,
-      collapseGroupsOnStartup: false,
-      classicPhoneLayout: true,
-    );
-    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-    expect(scaffold.persistentFooterButtons, hasLength(1));
-    expect(scaffold.bottomNavigationBar, isNull);
-    expect(find.byType(ExpansionTile), findsNWidgets(2));
+  testWidgets(
+    'classic groups expand and the classic panel selects visible apps',
+    (tester) async {
+      await pumpPageThenLoadApps(
+        tester,
+        collapseGroupsOnStartup: false,
+        classicPhoneLayout: true,
+      );
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(scaffold.persistentFooterButtons, isNull);
+      expect(scaffold.bottomNavigationBar, isNull);
+      expect(find.byType(ExpansionTile), findsNWidgets(2));
 
-    await tester.tap(find.text('Games'));
-    await tester.pumpAndSettle();
-    expect(find.text('Some Game'), findsNothing);
-    expect(find.text('Some Tool'), findsOneWidget);
+      await tester.tap(find.text('Games'));
+      await tester.pumpAndSettle();
+      expect(find.text('Some Game'), findsNothing);
+      expect(find.text('Some Tool'), findsOneWidget);
 
-    await tester.tap(find.text('Games'));
-    await tester.pumpAndSettle();
-    expect(find.text('Some Game'), findsOneWidget);
+      await tester.tap(find.text('Games'));
+      await tester.pumpAndSettle();
+      expect(find.text('Some Game'), findsOneWidget);
 
-    final remove = find.ancestor(
-      of: find.byIcon(Icons.delete_outline_outlined),
-      matching: find.byType(IconButton),
-    );
-    expect(tester.widget<IconButton>(remove).onPressed, isNull);
-    await tester.tap(find.byIcon(Icons.select_all_outlined));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.deselect_outlined), findsOneWidget);
-    expect(tester.widget<IconButton>(remove).onPressed, isNotNull);
-  });
+      final remove = find.ancestor(
+        of: find.byIcon(Icons.delete_outline_outlined),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(remove).onPressed, isNull);
+      await tester.tap(find.byIcon(Icons.select_all_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.deselect_outlined), findsOneWidget);
+      expect(tester.widget<IconButton>(remove).onPressed, isNotNull);
+    },
+  );
 
   testWidgets(
     'classic phone header stays above the list for either panel position',

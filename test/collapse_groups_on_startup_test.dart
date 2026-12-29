@@ -176,6 +176,10 @@ void main() {
   testWidgets(
     'classic groups expand and the classic panel selects visible apps',
     (tester) async {
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await pumpPageThenLoadApps(
         tester,
         collapseGroupsOnStartup: false,

@@ -184,6 +184,7 @@ void main() {
         tester,
         collapseGroupsOnStartup: false,
         classicPhoneLayout: true,
+        useNewActionsPanel: false,
       );
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
       expect(scaffold.persistentFooterButtons, isNull);

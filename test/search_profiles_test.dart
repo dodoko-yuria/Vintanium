@@ -332,12 +332,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       final galaxyLabel = find.text(tr('shizukuPretendToBeGalaxyStore'));
-      final galaxyRow = find.ancestor(
+      final galaxyRows = find.ancestor(
         of: galaxyLabel,
         matching: find.byType(Row),
-      ).first;
+      );
+      expect(galaxyRows, findsWidgets);
       final galaxySwitch = find.descendant(
-        of: galaxyRow,
+        of: galaxyRows.first,
         matching: find.byType(Switch),
       );
       await tester.ensureVisible(galaxySwitch);

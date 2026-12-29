@@ -68,17 +68,18 @@ void main() {
     return settings;
   }
 
-  Finder switchFor(String key) {
+  Finder switchFor(WidgetTester tester, String key) {
     final label = find.text(translations[key] as String);
-    final row = find.ancestor(
+    final rows = find.ancestor(
       of: label,
       matching: find.byType(Row),
-    ).first;
-    return find.descendant(of: row, matching: find.byType(Switch));
+    );
+    expect(rows, findsWidgets);
+    return find.descendant(of: rows.first, matching: find.byType(Switch));
   }
 
   bool switchValue(WidgetTester tester, String key) =>
-      tester.widget<Switch>(switchFor(key)).value;
+      tester.widget<Switch>(switchFor(tester, key)).value;
 
   String selectedSource(WidgetTester tester, SettingsProvider settings) {
     final state = tester.state<AddAppPageState>(find.byType(AddAppPage));
@@ -98,7 +99,7 @@ void main() {
   ) async {
     final settings = await pumpPage(tester, github);
     expect(switchValue(tester, playFlag), isTrue);
-    expect(switchFor(galaxyFlag), findsNothing);
+    expect(find.text(translations[galaxyFlag] as String), findsNothing);
     expect(selectedSource(tester, settings), 'com.android.vending');
   });
 
@@ -118,9 +119,9 @@ void main() {
       expect(switchValue(tester, playFlag), isTrue);
       expect(switchValue(tester, galaxyFlag), isFalse);
 
-      await tester.ensureVisible(switchFor(galaxyFlag));
+      await tester.ensureVisible(switchFor(tester, galaxyFlag));
       await tester.pumpAndSettle();
-      await tester.tap(switchFor(galaxyFlag));
+      await tester.tap(switchFor(tester, galaxyFlag));
       await tester.pumpAndSettle();
       expect(switchValue(tester, playFlag), isFalse);
       expect(switchValue(tester, galaxyFlag), isTrue);
@@ -130,7 +131,7 @@ void main() {
       );
       expect(settings.shizukuPretendToBeGooglePlay, isTrue);
 
-      await tester.tap(switchFor(galaxyFlag));
+      await tester.tap(switchFor(tester, galaxyFlag));
       await tester.pumpAndSettle();
       expect(switchValue(tester, playFlag), isTrue);
       expect(switchValue(tester, galaxyFlag), isFalse);
@@ -160,7 +161,7 @@ void main() {
 
     state.changeUserInput(github, true, false, updateUrlInput: true);
     await tester.pumpAndSettle();
-    expect(switchFor(galaxyFlag), findsNothing);
+    expect(find.text(translations[galaxyFlag] as String), findsNothing);
     expect(switchValue(tester, playFlag), isTrue);
     expect(selectedSource(tester, settings), 'com.android.vending');
   });

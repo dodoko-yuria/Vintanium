@@ -836,7 +836,7 @@ class CompactPageHeader extends StatelessWidget {
           ),
           child: Row(
             children: [
-              if (leading != null) leading!,
+              ?leading,
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),

@@ -314,6 +314,7 @@ class AppListTile extends StatelessWidget {
   final BorderRadius? borderRadius;
   final bool classicPhoneStyle;
   final bool actionSelectionEnabled;
+  final bool iconSelectionEnabled;
   final bool actionSelectionActive;
 
   const AppListTile({
@@ -330,6 +331,7 @@ class AppListTile extends StatelessWidget {
     this.borderRadius,
     this.classicPhoneStyle = false,
     this.actionSelectionEnabled = false,
+    this.iconSelectionEnabled = false,
     this.actionSelectionActive = false,
   });
 
@@ -644,7 +646,7 @@ class AppListTile extends StatelessWidget {
                           appsProvider: appsProvider,
                           size: metrics.iconSize,
                           classicPhoneStyle: classicStandard,
-                          onSelect: actionSelectionEnabled ? onToggleSelected : null,
+                          onSelect: iconSelectionEnabled ? onToggleSelected : null,
                           selected: actionSelectionEnabled && multiSelected,
                         );
                         // Keep TV rows a single focus stop: the icon's own

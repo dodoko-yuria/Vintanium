@@ -1000,6 +1000,7 @@ class AppsPageState extends State<AppsPage> {
       selectionMode: _selectionMode,
       classicPhoneStyle: widget.classicPhoneLayout,
       actionSelectionEnabled: widget.classicPhoneLayout && settingsProvider.useNewActionsPanel,
+      iconSelectionEnabled: widget.classicPhoneLayout,
       actionSelectionActive: widget.classicPhoneLayout &&
           settingsProvider.useNewActionsPanel && selectedAppIds.isNotEmpty,
       onToggleSelected: () => toggleAppSelected(app),
@@ -2085,7 +2086,9 @@ class AppsPageState extends State<AppsPage> {
                   existingUpdateIdsAllOrSelected,
                   newInstallIdsAllOrSelected,
                   trackOnlyUpdateIdsAllOrSelected,
-                ),
+                )
+              else if (widget.classicPhoneLayout && !settingsProvider.isTV)
+                CompactPageHeader(title: tr('appsString')),
               if (useNewPanel &&
                   (_searchExpanded || !filter.isIdenticalTo(neutralFilter, settingsProvider)))
                 _getClassicSearchContent(),

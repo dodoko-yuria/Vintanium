@@ -47,6 +47,10 @@ void main() {
     WidgetTester tester, {
     required bool classic,
     required AppListDensity density,
+    bool iconSelectionEnabled = false,
+    bool actionSelectionEnabled = false,
+    bool multiSelected = false,
+    void Function()? onToggleSelected,
   }) async {
     SharedPreferences.setMockInitialValues({
       'appListDensity': density.name,
@@ -84,12 +88,14 @@ void main() {
               appInMemory: app,
               settingsProvider: settings,
               appsProvider: apps,
-              multiSelected: false,
+              multiSelected: multiSelected,
               detailSelected: false,
               autofocus: false,
               classicPhoneStyle: classic,
+              actionSelectionEnabled: actionSelectionEnabled,
+              iconSelectionEnabled: iconSelectionEnabled,
               onTap: () {},
-              onToggleSelected: () {},
+              onToggleSelected: onToggleSelected ?? () {},
             ),
           ),
         ),
@@ -133,7 +139,12 @@ void main() {
     await pumpTile(tester, classic: true, density: AppListDensity.compact);
     expect(tester.widget<AppIconWidget>(find.byType(AppIconWidget)).size, 36);
 
-    await pumpTile(tester, classic: true, density: AppListDensity.dense);
+    await pumpTile(
+      tester,
+      classic: true,
+      density: AppListDensity.dense,
+      iconSelectionEnabled: true,
+    );
     expect(find.byType(AppIconWidget), findsNothing);
 
     await pumpTile(tester, classic: false, density: AppListDensity.standard);
@@ -143,4 +154,47 @@ void main() {
       14,
     );
   });
+
+  testWidgets(
+    'icon selection is separate from classic selection visuals',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      var toggles = 0;
+      await pumpTile(
+        tester,
+        classic: true,
+        density: AppListDensity.standard,
+        iconSelectionEnabled: true,
+        onToggleSelected: () => toggles++,
+      );
+
+      expect(find.bySemanticsLabel('Select Example'), findsOneWidget);
+      await tester.tap(find.byType(AppIconAction));
+      await tester.pump();
+      expect(toggles, 1);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
+
+      await pumpTile(
+        tester,
+        classic: true,
+        density: AppListDensity.standard,
+        iconSelectionEnabled: true,
+        multiSelected: true,
+      );
+      expect(find.bySemanticsLabel('Deselect Example'), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
+
+      await pumpTile(
+        tester,
+        classic: true,
+        density: AppListDensity.dense,
+        iconSelectionEnabled: true,
+        actionSelectionEnabled: true,
+        multiSelected: true,
+      );
+      expect(find.byType(AppIconWidget), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      semantics.dispose();
+    },
+  );
 }

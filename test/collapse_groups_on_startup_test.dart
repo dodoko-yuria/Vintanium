@@ -90,21 +90,33 @@ void main() {
     );
   });
 
-  Future<void> pumpPageThenLoadApps(
+  Future<
+    ({
+      SettingsProvider settings,
+      _FakeAppsProvider appsProvider,
+      GlobalKey<AppsPageState> pageKey,
+    })
+  >
+  pumpPageThenLoadApps(
     WidgetTester tester, {
     required bool collapseGroupsOnStartup,
     bool classicPhoneLayout = false,
+    bool useNewActionsPanel = true,
+    AppActionsPosition appActionsPosition = AppActionsPosition.top,
   }) async {
     SharedPreferences.setMockInitialValues({
       'tactileFeedbackEnabled': false,
       'checkOnStart': false,
       'collapseGroupsOnStartup': collapseGroupsOnStartup,
+      'useNewActionsPanel': useNewActionsPanel,
+      'appActionsPosition': appActionsPosition.name,
       'groupBy': GroupByMode.category.name,
       'categories': jsonEncode({'Games': 0xFF4CAF50, 'Tools': 0xFF2196F3}),
     });
     final settings = SettingsProvider()
       ..prefs = await SharedPreferences.getInstance();
     final appsProvider = _FakeAppsProvider(settings);
+    final pageKey = GlobalKey<AppsPageState>();
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -116,7 +128,10 @@ void main() {
           Provider<SourceProvider>.value(value: SourceProvider()),
         ],
         child: MaterialApp(
-          home: AppsPage(classicPhoneLayout: classicPhoneLayout),
+          home: AppsPage(
+            key: pageKey,
+            classicPhoneLayout: classicPhoneLayout,
+          ),
         ),
       ),
     );
@@ -133,6 +148,11 @@ void main() {
     appsProvider.loadingApps = false;
     appsProvider.notify();
     await tester.pumpAndSettle();
+    return (
+      settings: settings,
+      appsProvider: appsProvider,
+      pageKey: pageKey,
+    );
   }
 
   testWidgets(
@@ -185,4 +205,85 @@ void main() {
     expect(tester.widget<IconButton>(remove).onPressed, isNotNull);
   });
 
+  testWidgets(
+    'classic phone header stays above the list for either panel position',
+    (tester) async {
+      for (final position in AppActionsPosition.values) {
+        await pumpPageThenLoadApps(
+          tester,
+          collapseGroupsOnStartup: false,
+          classicPhoneLayout: true,
+          useNewActionsPanel: false,
+          appActionsPosition: position,
+        );
+        expect(find.byType(CompactPageHeader), findsOneWidget);
+        expect(find.text('Apps'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Apps')).dy,
+          lessThan(tester.getTopLeft(find.text('Some Game')).dy),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets(
+    'classic phone header remains when the app database is empty',
+    (tester) async {
+      final page = await pumpPageThenLoadApps(
+        tester,
+        collapseGroupsOnStartup: false,
+        classicPhoneLayout: true,
+        useNewActionsPanel: false,
+      );
+      page.appsProvider.apps = {};
+      page.appsProvider.notify();
+      await tester.pumpAndSettle();
+      expect(find.byType(CompactPageHeader), findsOneWidget);
+      expect(find.text('Apps'), findsOneWidget);
+
+      page.settings.useNewActionsPanel = true;
+      await tester.pumpAndSettle();
+      expect(find.byType(CompactPageHeader), findsOneWidget);
+      expect(find.text('Apps'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'classic phone app icons toggle selection in both panel modes',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      for (final useNewActionsPanel in [false, true]) {
+        final page = await pumpPageThenLoadApps(
+          tester,
+          collapseGroupsOnStartup: false,
+          classicPhoneLayout: true,
+          useNewActionsPanel: useNewActionsPanel,
+        );
+        expect(find.bySemanticsLabel('Select Some Game'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('Select Some Game'));
+        await tester.pumpAndSettle();
+        expect(
+          page.pageKey.currentState!.selectedAppIds,
+          {'com.example.game'},
+        );
+        expect(find.bySemanticsLabel('Deselect Some Game'), findsOneWidget);
+        expect(find.byType(CompactPageHeader), findsOneWidget);
+        final headerTitle = find.descendant(
+          of: find.byType(CompactPageHeader),
+          matching: find.byType(Text),
+        );
+        expect(
+          tester.widget<Text>(headerTitle.first).data,
+          useNewActionsPanel ? '1' : 'Apps',
+        );
+        await tester.tap(find.bySemanticsLabel('Deselect Some Game'));
+        await tester.pumpAndSettle();
+        expect(page.pageKey.currentState!.selectedAppIds, isEmpty);
+        expect(tester.widget<Text>(headerTitle.first).data, 'Apps');
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      semantics.dispose();
+    },
+  );
 }

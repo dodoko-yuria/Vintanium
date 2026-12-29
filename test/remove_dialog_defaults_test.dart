@@ -73,8 +73,14 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.text('Remove from Obtainium'), findsOneWidget);
-    expect(find.text('Uninstall from device'), findsOneWidget);
+    expect(
+      find.text(translations['removeFromObtainium'] as String),
+      findsOneWidget,
+    );
+    expect(
+      find.text(translations['uninstallFromDevice'] as String),
+      findsOneWidget,
+    );
     return tester
         .widgetList<Switch>(find.byType(Switch))
         .map((s) => s.value)

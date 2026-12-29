@@ -69,10 +69,14 @@ void main() {
     return settings;
   }
 
-  Finder switchFor(String key) => find.descendant(
-    of: find.widgetWithText(ToggleTile, translations[key] as String),
-    matching: find.byType(Switch),
-  );
+  Finder switchFor(String key) {
+    final label = find.text(translations[key] as String);
+    final row = find.ancestor(
+      of: label,
+      matching: find.byType(Row),
+    ).first;
+    return find.descendant(of: row, matching: find.byType(Switch));
+  }
 
   bool switchValue(WidgetTester tester, String key) =>
       tester.widget<Switch>(switchFor(key)).value;

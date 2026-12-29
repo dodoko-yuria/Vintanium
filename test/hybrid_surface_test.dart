@@ -25,8 +25,20 @@ void main() {
         );
 
         final cards = find.byType(CardTile);
-        expect(find.descendant(of: cards.at(0), matching: find.byType(ClipPath)), findsNothing);
-        expect(find.descendant(of: cards.at(1), matching: find.byType(ClipPath)), findsOneWidget);
+        final actionMaterial = tester.widget<Material>(
+            find.descendant(
+                of: cards.at(0),
+                matching: find.byType(Material),
+            ),
+        );
+        final fieldMaterial = tester.widget<Material>(
+            find.descendant(
+                of: cards.at(1),
+                matching: find.byType(Material),
+            ),
+        );
+        expect(actionMaterial.type, MaterialType.transparency);
+        expect(fieldMaterial.type, isNot(MaterialType.transparency));
         expect(tester.getSize(cards.at(0)).width, tester.getSize(cards.at(1)).width);
     });
 

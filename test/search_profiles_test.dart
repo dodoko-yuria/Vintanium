@@ -331,11 +331,13 @@ void main() {
         overrideSource: 'SamsungGalaxyStore',
       );
       await tester.pumpAndSettle();
+      final galaxyLabel = find.text(tr('shizukuPretendToBeGalaxyStore'));
+      final galaxyRow = find.ancestor(
+        of: galaxyLabel,
+        matching: find.byType(Row),
+      ).first;
       final galaxySwitch = find.descendant(
-        of: find.widgetWithText(
-          ToggleTile,
-          tr('shizukuPretendToBeGalaxyStore'),
-        ),
+        of: galaxyRow,
         matching: find.byType(Switch),
       );
       await tester.ensureVisible(galaxySwitch);

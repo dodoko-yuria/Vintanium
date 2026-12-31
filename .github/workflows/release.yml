@@ -4,7 +4,33 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch: {}
+    paths:
+      - lib/**
+      - android/**
+      - assets/**
+      - pubspec.yaml
+      - pubspec.lock
+      - .flutter
+      - .flutter/**
+      - build.sh
+      - sign.sh
+      - test/**
+      - integration_test/**
+      - tool/**
+      - analysis_options.yaml
+      - .github/workflows/release.yml
+      - .github/workflows/verify.yml
+      - .github/actions/vintanium-verify/**
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Release preparation mode
+        type: choice
+        options:
+          - auto
+          - force-new
+        default: auto
+        required: true
 
 permissions:
   contents: read
@@ -14,109 +40,150 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  main-only:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Vintanium prereleases can only run from main."
+          exit 1
+
   prepare:
-    if: github.ref == 'refs/heads/main'
+    needs: main-only
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      tag: ${{ steps.version.outputs.tag }}
-      version_code: ${{ steps.version.outputs.version_code }}
-      transition: ${{ steps.version.outputs.transition }}
       skip: ${{ steps.plan.outputs.skip }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version_code: ${{ steps.plan.outputs.version_code }}
+      transition: ${{ steps.plan.outputs.transition }}
       previous_codes: ${{ steps.plan.outputs.previous_codes }}
+      diff_base: ${{ steps.plan.outputs.diff_base }}
+      commit_sha: ${{ steps.plan.outputs.commit_sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: main
           fetch-depth: 0
-          persist-credentials: false
-      - name: Read version
-        id: version
-        run: python3 tool/vintanium_release.py version "$GITHUB_OUTPUT"
-      - name: Plan release
+          persist-credentials: true
+      - name: Prepare version and commit to main
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
-          git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > "$RUNNER_TEMP/tag-refs"
-          python3 tool/vintanium_release.py plan "$TAG" "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/tag-refs" "$GITHUB_OUTPUT"
-      - name: Check signing secrets
-        if: steps.plan.outputs.skip != 'true'
+          MODE: ${{ inputs.mode || 'auto' }}
+        run: python3 tool/vintanium_release.py prepare "$MODE" "$GITHUB_OUTPUT"
+
+  verify:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm the prepared commit and version
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: python3 tool/vintanium_release.py secrets
+          COMMIT_SHA: ${{ needs.prepare.outputs.commit_sha }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: python3 tool/vintanium_release.py check-commit "$COMMIT_SHA" "$VERSION"
+      - uses: ./.github/actions/vintanium-verify
+        with:
+          diff-base: ${{ needs.prepare.outputs.diff_base }}
 
   publish:
-    needs: prepare
+    needs: [prepare, verify]
     if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: write
     env:
+      COMMIT_SHA: ${{ needs.prepare.outputs.commit_sha }}
       VERSION: ${{ needs.prepare.outputs.version }}
       TAG: ${{ needs.prepare.outputs.tag }}
       VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
       TRANSITION: ${{ needs.prepare.outputs.transition }}
-      PREVIOUS_CODES: ${{ needs.prepare.outputs.previous_codes }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+      - name: Confirm the prepared commit and version
+        run: python3 tool/vintanium_release.py check-commit "$COMMIT_SHA" "$VERSION"
+      - name: Recheck release and tag state
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          git ls-remote --tags origin > "$RUNNER_TEMP/tag-refs"
+          python3 tool/vintanium_release.py plan "$TAG" "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/tag-refs" "$GITHUB_OUTPUT"
+      - name: Accept an already published matching commit
+        if: steps.target.outputs.skip == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq '.sha')" = "$COMMIT_SHA"
+      - name: Set up Java
+        if: steps.target.outputs.skip != 'true'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
           cache: gradle
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      - name: Set up Flutter
+        if: steps.target.outputs.skip != 'true'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
-          flutter-version: '3.50.1'
+          flutter-version: "3.50.1"
           channel: stable
           cache: true
           pub-cache: true
       - name: Install Android SDK components
+        if: steps.target.outputs.skip != 'true'
         run: |
+          set -euo pipefail
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$sdkmanager" --licenses < <(yes) > /dev/null
           if ! "$sdkmanager" "platforms;android-37.0"; then
             "$sdkmanager" "platforms;android-37"
           fi
           "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
-      - name: Configure release build and resolve dependencies
-        run: flutter build apk --release --flavor normal --split-per-abi --config-only
-      - name: Analyze Dart
-        run: flutter analyze --no-pub
-      - name: Test application logic
-        run: |
-          flutter test --no-pub \
-            test/bulk_update_selection_test.dart \
-            test/app_font_test.dart \
-            test/app_logs_setting_test.dart \
-            test/app_setting_state_test.dart \
-            test/detail_page_probe_test.dart \
-            test/skip_version_test.dart \
-            test/update_health_test.dart \
-            test/verification_share_mode_test.dart \
-            test/version_plan_test.dart \
-            test/version_reconciliation_test.dart \
-            test/translation_shape_test.dart
-          flutter test --no-pub test/app_list_selection_test.dart --name '^(deduplicates apps shown in several categories|bulk actions use only selected apps still visible after filtering|an unselected single pending app remains a bulk target)$'
-      - name: Build signed APKs with R8
+      - name: Check signing secrets
+        if: steps.target.outputs.skip != 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: python3 tool/vintanium_release.py secrets
+      - name: Resolve dependencies and configure release build
+        if: steps.target.outputs.skip != 'true'
         run: |
-          python3 tool/vintanium_release.py secrets
+          flutter pub get --enforce-lockfile
+          flutter build apk --release --flavor normal --split-per-abi --config-only
+      - name: Build signed APKs with R8
+        if: steps.target.outputs.skip != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          TRANSITION: ${{ needs.prepare.outputs.transition }}
+        run: |
+          set -euo pipefail
           umask 077
           signing_dir="$(mktemp -d "$RUNNER_TEMP/vintanium-signing.XXXXXX")"
           trap 'rm -rf "$signing_dir"' EXIT
@@ -131,30 +198,61 @@ jobs:
             flutter build apk --release --flavor normal --no-pub
             python3 tool/vintanium_release.py stage-universal build/app/outputs/flutter-apk "$release_dir" "$VERSION"
           fi
-      - name: Prepare release files
+      - name: Inspect APKs and prepare release files
+        if: steps.target.outputs.skip != 'true'
+        env:
+          PREVIOUS_CODES: ${{ steps.target.outputs.previous_codes }}
         run: |
+          set -euo pipefail
           release_dir="$RUNNER_TEMP/vintanium-release"
           analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           python3 tool/vintanium_release.py inspect "$release_dir" "$analyzer" "$VERSION" "$VERSION_CODE" "$TRANSITION" "$PREVIOUS_CODES" "$RUNNER_TEMP/codes.json"
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          for apk in "$release_dir"/*.apk; do
+            "$apksigner" verify --verbose "$apk"
+          done
           (cd "$release_dir" && sha256sum ./*.apk | sed 's/  \.\//  /' > SHA256SUMS.txt)
           python3 tool/vintanium_release.py notes "$VERSION" "$RUNNER_TEMP/codes.json" "$RUNNER_TEMP/release-notes.md"
+      - name: Recheck release state before publication
+        id: recheck
+        if: steps.target.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_CODES: ${{ steps.target.outputs.previous_codes }}
+        run: |
+          set -euo pipefail
+          release_dir="$RUNNER_TEMP/vintanium-release"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          git ls-remote --tags origin > "$RUNNER_TEMP/tag-refs"
+          python3 tool/vintanium_release.py plan "$TAG" "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/tag-refs" "$RUNNER_TEMP/recheck"
+          if grep -Fxq 'skip=true' "$RUNNER_TEMP/recheck"; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq '.sha')" = "$COMMIT_SHA"
+            echo "Matching release was published by another process; skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          previous="$(sed -n 's/^previous_codes=//p' "$RUNNER_TEMP/recheck")"
+          test "$previous" = "$PREVIOUS_CODES"
+          test "$(git rev-parse HEAD)" = "$COMMIT_SHA"
       - name: Publish prerelease
+        if: steps.target.outputs.skip != 'true' && steps.recheck.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           release_dir="$RUNNER_TEMP/vintanium-release"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
-          git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > "$RUNNER_TEMP/tag-refs"
-          python3 tool/vintanium_release.py plan "$TAG" "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/tag-refs" "$RUNNER_TEMP/recheck"
-          if grep -Fxq 'skip=true' "$RUNNER_TEMP/recheck"; then
-            echo "Release already published; skipping."
-            exit 0
-          fi
-          previous="$(sed -n 's/^previous_codes=//p' "$RUNNER_TEMP/recheck")"
-          test "$previous" = "$PREVIOUS_CODES"
           gh release create "$TAG" "$release_dir"/*.apk "$release_dir/SHA256SUMS.txt" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --repo "$GITHUB_REPOSITORY" --target "$COMMIT_SHA" --prerelease --latest=false \
             --title "Vintanium $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
-            jq -e '.prerelease == true and .draft == false' > /dev/null
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq '.sha')" = "$GITHUB_SHA"
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")"
+          printf '%s' "$release_json" | jq -e '.prerelease == true and .draft == false' > /dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq '.sha')" = "$COMMIT_SHA"
+          printf '%s' "$release_json" | jq -r '.assets[].name' > "$RUNNER_TEMP/published-assets"
+          for asset in \
+            "Vintanium-$VERSION-arm64-v8a.apk" \
+            "Vintanium-$VERSION-armeabi-v7a.apk" \
+            "Vintanium-$VERSION-x86_64.apk" \
+            "SHA256SUMS.txt"; do
+            grep -Fx "$asset" "$RUNNER_TEMP/published-assets"
+          done

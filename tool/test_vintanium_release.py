@@ -1,9 +1,11 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import vintanium_auto_version as auto_version
 import vintanium_release as release
 
 
@@ -18,6 +20,12 @@ class ReleaseTests(unittest.TestCase):
                 {"name": f"Vintanium-{version}-{abi}.apk"} for abi in codes
             ],
         }
+
+    def pages(self, *releases):
+        return [list(releases)]
+
+    def refs(self, *tags):
+        return "".join(f"abc\trefs/tags/{tag}\n" for tag in tags)
 
     def test_version_and_codes(self):
         name, tag, base = release.parse_version("name: obtainium\nversion: 1.7.6-0.1.1+2366\n")
@@ -66,7 +74,9 @@ class ReleaseTests(unittest.TestCase):
             seen.append(tag)
             return {"universal": 3365}
 
-        skip, codes = release.plan_release("v1.7.6-0.1.1", [[old]], "", legacy)
+        skip, codes = release.plan_release(
+            "v1.7.6-0.1.1", [[old]], self.refs("v1.7.6-0.1.0"), legacy
+        )
         self.assertFalse(skip)
         self.assertEqual(seen, ["v1.7.6-0.1.0"])
         release.require_increase(release.expected_codes(3366, True), codes)
@@ -93,7 +103,11 @@ class ReleaseTests(unittest.TestCase):
         newer["published_at"] = "2026-12-29T07:00:00Z"
         newer["prerelease"] = True
         draft = {"tag_name": "v1.7.6-0.1.9", "draft": True}
-        skip, codes = release.plan_release("v1.7.6-0.1.3", [[older], [newer, draft]], "")
+        skip, codes = release.plan_release(
+            "v1.7.6-0.1.3",
+            [[older], [newer, draft]],
+            self.refs("v1.7.6-0.1.1", "v1.7.6-0.1.2"),
+        )
         self.assertFalse(skip)
         self.assertEqual(codes, release.expected_codes(3367))
 
@@ -101,7 +115,11 @@ class ReleaseTests(unittest.TestCase):
         previous = self.published("1.7.6-0.1.1", release.expected_codes(3366, True))
         previous["assets"].pop()
         with self.assertRaises(ValueError):
-            release.plan_release("v1.7.6-0.1.2", [[previous]], "")
+            release.plan_release(
+                "v1.7.6-0.1.2",
+                [[previous]],
+                self.refs("v1.7.6-0.1.1"),
+            )
 
     def test_staging_requires_all_architectures(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -146,6 +164,224 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(release.parse_codes(body), codes)
         self.assertIn("Universal", body)
         self.assertEqual(json.loads(json.dumps(codes)), codes)
+
+    def test_published_version_with_app_changes_is_bumped(self):
+        current = "name: obtainium\nversion: 1.7.6-0.1.13+2378\n"
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        plan = auto_version.plan_version(
+            current, self.pages(previous), self.refs(previous["tag_name"]),
+            ["lib/pages/app.dart"],
+        )
+        self.assertEqual(plan["version"], "1.7.6-0.1.14+2379")
+        self.assertEqual(plan["tag"], "v1.7.6-0.1.14")
+        self.assertEqual(
+            release.expected_codes(plan["version_code"]),
+            {"arm64-v8a": 33793, "armeabi-v7a": 33792, "x86_64": 33791},
+        )
+        self.assertTrue(plan["bump"])
+
+    def test_unpublished_version_is_reused_after_failure(self):
+        current = "version: 1.7.6-0.1.14+2379\n"
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        pages = self.pages(previous)
+        refs = self.refs(previous["tag_name"])
+        first = auto_version.plan_version(current, pages, refs, [])
+        retry = auto_version.plan_version(current, pages, refs, ["docs/notes.md"])
+        self.assertEqual(first["version"], "1.7.6-0.1.14+2379")
+        self.assertFalse(first["bump"])
+        self.assertEqual(retry["version"], first["version"])
+
+    def test_documentation_only_skips_but_code_and_docs_release(self):
+        current = "version: 1.7.6-0.1.13+2378\n"
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        pages = self.pages(previous)
+        refs = self.refs(previous["tag_name"])
+        skipped = auto_version.plan_version(
+            current, pages, refs,
+            ["README.md", "docs/VG-009-auto-versioning.md", "test/example_test.dart"],
+        )
+        combined = auto_version.plan_version(
+            current, pages, refs, ["README.md", "lib/pages/app.dart"]
+        )
+        self.assertTrue(skipped["skip"])
+        self.assertEqual(combined["version"], "1.7.6-0.1.14+2379")
+
+    def test_release_number_continues_from_99_to_100(self):
+        current = "version: 1.7.6-0.1.99+2464\n"
+        previous = self.published("1.7.6-0.1.99", release.expected_codes(3464))
+        plan = auto_version.plan_version(
+            current, self.pages(previous), self.refs(previous["tag_name"]),
+            ["lib/main.dart"],
+        )
+        self.assertEqual(plan["version"], "1.7.6-0.1.100+2465")
+
+    def test_malformed_pubspec_is_rejected(self):
+        with self.assertRaises(ValueError):
+            auto_version.plan_version(
+                "version: 1.7.6\n", [[]], "", ["lib/main.dart"]
+            )
+
+    def test_version_behind_latest_release_is_rejected(self):
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        with self.assertRaisesRegex(ValueError, "behind"):
+            auto_version.plan_version(
+                "version: 1.7.6-0.1.12+2377\n",
+                self.pages(previous),
+                self.refs(previous["tag_name"]),
+                ["lib/main.dart"],
+            )
+
+    def test_conflicting_tag_and_draft_are_rejected(self):
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        with self.assertRaisesRegex(ValueError, "Tag already exists"):
+            auto_version.plan_version(
+                "version: 1.7.6-0.1.13+2378\n",
+                self.pages(previous),
+                self.refs(previous["tag_name"], "v1.7.6-0.1.14"),
+                ["lib/main.dart"],
+            )
+        draft = {"tag_name": "v1.7.6-0.1.14", "draft": True}
+        with self.assertRaisesRegex(ValueError, "draft release"):
+            auto_version.plan_version(
+                "version: 1.7.6-0.1.13+2378\n",
+                self.pages(previous, draft),
+                self.refs(previous["tag_name"]),
+                ["lib/main.dart"],
+            )
+
+    def test_github_api_failure_is_not_treated_as_empty_releases(self):
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "owner/repo"}):
+            with patch.object(
+                auto_version.subprocess,
+                "check_output",
+                side_effect=release.subprocess.CalledProcessError(1, ["gh"]),
+            ):
+                with self.assertRaises(release.subprocess.CalledProcessError):
+                    auto_version.fetch_release_data()
+
+    def test_decreased_build_number_is_rejected(self):
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        with self.assertRaisesRegex(ValueError, "Build number must increase"):
+            auto_version.plan_version(
+                "version: 1.7.6-0.1.14+2377\n",
+                self.pages(previous),
+                self.refs(previous["tag_name"]),
+                [],
+            )
+
+    def test_version_code_overflow_is_rejected(self):
+        current = "version: 1.7.6-0.1.13+209998999\n"
+        with self.assertRaises(ValueError):
+            auto_version.next_version(auto_version.parse_version_info(current))
+
+    def test_version_commit_is_not_incremented_twice(self):
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        pages = self.pages(previous)
+        refs = self.refs(previous["tag_name"])
+        first = auto_version.plan_version(
+            "version: 1.7.6-0.1.13+2378\n", pages, refs, ["lib/main.dart"]
+        )
+        prepared = auto_version.replace_version(
+            "version: 1.7.6-0.1.13+2378\n", first["version"]
+        )
+        second = auto_version.plan_version(prepared, pages, refs, [])
+        self.assertEqual(second["version"], "1.7.6-0.1.14+2379")
+        self.assertFalse(second["bump"])
+
+    def test_serial_runs_do_not_duplicate_or_skip_versions(self):
+        first_release = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        first = auto_version.plan_version(
+            "version: 1.7.6-0.1.13+2378\n",
+            self.pages(first_release),
+            self.refs(first_release["tag_name"]),
+            ["lib/main.dart"],
+        )
+        second_release = self.published("1.7.6-0.1.14", release.expected_codes(3379))
+        second = auto_version.plan_version(
+            "version: 1.7.6-0.1.14+2379\n",
+            self.pages(first_release, second_release),
+            self.refs(first_release["tag_name"], second_release["tag_name"]),
+            [],
+        )
+        self.assertEqual(first["version"], "1.7.6-0.1.14+2379")
+        self.assertTrue(second["skip"])
+
+    def test_force_new_bumps_without_app_changes(self):
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        plan = auto_version.plan_version(
+            "version: 1.7.6-0.1.13+2378\n",
+            self.pages(previous),
+            self.refs(previous["tag_name"]),
+            [],
+            mode="force-new",
+        )
+        self.assertEqual(plan["version"], "1.7.6-0.1.14+2379")
+        with self.assertRaisesRegex(ValueError, "must be completed"):
+            auto_version.plan_version(
+                "version: 1.7.6-0.1.14+2379\n",
+                self.pages(previous),
+                self.refs(previous["tag_name"]),
+                [],
+                mode="force-new",
+            )
+
+    def test_failed_required_test_blocks_publication(self):
+        workflow = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+        verify = Path(".github/workflows/verify.yml").read_text(encoding="utf-8")
+        action = Path(".github/actions/vintanium-verify/action.yml").read_text(encoding="utf-8")
+        self.assertIn("needs: [prepare, verify]", workflow)
+        self.assertIn("if: needs.prepare.outputs.skip != 'true'", workflow)
+        self.assertIn("cancel-in-progress: false", workflow)
+        self.assertIn("test/**", verify)
+        self.assertIn("tool/**", verify)
+        self.assertNotIn("secrets.", verify + action)
+        self.assertFalse(auto_version.is_app_path("test/app_test.dart"))
+        self.assertFalse(auto_version.is_app_path("docs/VG-009-auto-versioning.md"))
+
+    def test_main_change_during_preparation_is_reloaded(self):
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        first_sha = "a" * 40
+        second_sha = "b" * 40
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+            with patch.object(
+                auto_version, "_checkout_main", side_effect=[first_sha, second_sha]
+            ) as checkout, patch.object(
+                auto_version,
+                "fetch_release_data",
+                return_value=(self.pages(previous), self.refs(previous["tag_name"])),
+            ), patch.object(
+                auto_version, "changed_paths", return_value=[]
+            ), patch.object(
+                auto_version, "remote_main_sha", side_effect=[second_sha, second_sha]
+            ):
+                auto_version.prepare_main("auto", output)
+            self.assertEqual(checkout.call_count, 2)
+            self.assertIn(f"commit_sha={second_sha}", output.read_text())
+
+    def test_release_refuses_a_different_checkout_sha(self):
+        with self.assertRaisesRegex(ValueError, "Release commit mismatch"):
+            auto_version.require_same_commit("a" * 40, "b" * 40)
+        auto_version.require_same_commit("a" * 40, "a" * 40)
+
+    def test_manual_base_version_change_is_preserved(self):
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        plan = auto_version.plan_version(
+            "version: 1.8.0-0.1.0+2379\n",
+            self.pages(previous),
+            self.refs(previous["tag_name"]),
+            ["lib/main.dart"],
+        )
+        self.assertEqual(plan["version"], "1.8.0-0.1.14+2379")
+        self.assertTrue(plan["bump"])
+
+    def test_version_replacement_preserves_crlf_and_comments(self):
+        text = "name: app\r\nversion: 1.7.6-0.1.13+2378 # keep\r\n"
+        updated = auto_version.replace_version(text, "1.7.6-0.1.14+2379")
+        self.assertEqual(
+            updated, "name: app\r\nversion: 1.7.6-0.1.14+2379 # keep\r\n"
+        )
+        self.assertEqual(updated.count("\r\n"), 2)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,78 @@
+name: Verify Vintanium
+description: Run the complete unsigned verification suite
+inputs:
+  diff-base:
+    description: Base tag or commit for checking changed lines
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Set up Java
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+      with:
+        distribution: temurin
+        java-version: "21"
+        cache: gradle
+    - name: Set up Flutter
+      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      with:
+        flutter-version: "3.50.1"
+        channel: stable
+        cache: true
+        pub-cache: true
+    - name: Install Android SDK components
+      shell: bash
+      run: |
+        set -euo pipefail
+        sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        "$sdkmanager" --licenses < <(yes) > /dev/null
+        if ! "$sdkmanager" "platforms;android-37.0"; then
+          "$sdkmanager" "platforms;android-37"
+        fi
+        "$sdkmanager" "build-tools;36.0.0" "ndk;28.2.13676358"
+    - name: Resolve dependencies
+      shell: bash
+      run: flutter pub get --enforce-lockfile
+    - name: Check changed lines
+      shell: bash
+      env:
+        DIFF_BASE: ${{ inputs.diff-base }}
+      run: |
+        set -euo pipefail
+        if [ -n "$DIFF_BASE" ] && git rev-parse --verify "${DIFF_BASE}^{commit}" > /dev/null 2>&1; then
+          git diff --check "$DIFF_BASE...HEAD"
+        elif git rev-parse --verify HEAD^ > /dev/null 2>&1; then
+          git diff --check HEAD^ HEAD
+        else
+          git diff --check
+        fi
+    - name: Test release utilities
+      shell: bash
+      run: python3 -m unittest discover -s tool -p 'test_*.py'
+    - name: Analyze Dart
+      shell: bash
+      run: flutter analyze --no-pub
+    - name: Test Flutter
+      shell: bash
+      run: flutter test --no-pub
+    - name: Build and inspect unsigned release APKs
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 tool/vintanium_release.py version "$RUNNER_TEMP/version"
+        version="$(sed -n 's/^version=//p' "$RUNNER_TEMP/version")"
+        base="$(sed -n 's/^version_code=//p' "$RUNNER_TEMP/version")"
+        transition="$(sed -n 's/^transition=//p' "$RUNNER_TEMP/version")"
+        release_dir="$RUNNER_TEMP/vintanium-verify"
+        analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+        flutter build apk --release --flavor normal --split-per-abi --config-only
+        flutter build apk --release --flavor normal --split-per-abi --no-pub
+        python3 tool/vintanium_release.py stage-split build/app/outputs/flutter-apk "$release_dir" "$version"
+        if [ "$transition" = true ]; then
+          flutter build apk --release --flavor normal --no-pub
+          python3 tool/vintanium_release.py stage-universal build/app/outputs/flutter-apk "$release_dir" "$version"
+        fi
+        python3 tool/vintanium_release.py inspect "$release_dir" "$analyzer" "$version" "$base" "$transition" '{}' "$RUNNER_TEMP/codes.json"
+        test -s build/app/outputs/mapping/normalRelease/mapping.txt
+        cat "$RUNNER_TEMP/codes.json"

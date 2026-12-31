@@ -6,6 +6,8 @@ Policies and procedures on contributing to Obtanium.
 
 Work directly on `main` and push completed changes to `origin/main`. Never force-push. Use a separate branch or pull request only at the owner's explicit request.
 
+GitHub Actions manages Vintanium prerelease and Android build numbers. Do not increment them manually during ordinary development. Changes to the Obtainium base version or Vintanium major/minor version require an explicit maintainer request. Check the release workflow result after each push: a successful push alone does not mean that verification or publication succeeded. The [automatic versioning guide](VG-009-auto-versioning.md) documents retries, manual dispatch and conflict recovery.
+
 ## AI Policy
 
 AI use is acceptable, only if you are able to audit the code. This means that you must understand the code that is generated. Please ensure that any AI generated code is also sufficiently tested.

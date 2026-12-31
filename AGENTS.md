@@ -26,8 +26,11 @@ Read these first when relevant:
    guidelines, not strict rules: use common sense about when copying crosses the line into
    plagiarism. If a task seems to require borrowing substantial code or a whole approach from
    another project, stop and flag it loudly to the user first.
-2. **Never change the version in `pubspec.yaml`** — version bumps are release-time maintainer
-   commits.
+2. **Automatic versioning:** Vintanium prerelease numbers and Android build numbers are managed
+   exclusively by GitHub Actions. Never manually increment them during ordinary development.
+   Changes to the Obtainium base version or Vintanium major/minor version require an explicit
+   maintainer request. Push completed changes directly to `main`. GitHub Actions handles version
+   preparation, verification, building, signing and prerelease publication.
 3. **Translations**: only add/modify keys in `assets/translations/en.json`. After editing it,
    run `node assets/translations/standardize.mjs` so every other locale file receives the new
    keys in the template order (filled with the English placeholder). Never hand-edit other
@@ -88,6 +91,7 @@ flutter test                               # unit/widget tests under test/
   how it was verified. Recent commits are the best reference for tone and length.
 - One logical change per commit. Do not add generated-by/co-author/tool footers.
 - For Vintanium, work directly on `main` and push all completed changes to `origin/main` without asking again. Never force-push. Use a separate branch, open a PR, or comment on issues only when the user explicitly requests it.
+- Do not manually increase the Vintanium prerelease or Android build number. Check the GitHub Actions result after each push; a successful push does not mean a prerelease was published.
 
 ## Docs
 

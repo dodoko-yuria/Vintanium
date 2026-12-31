@@ -992,6 +992,6 @@ afterwards.
 
 The classic list is enabled by the phone-layout branch in `home.dart`. The selection helper in `app_list_selection.dart` intersects selected IDs with visible IDs before bulk actions. The self-update filter and ABI selection live in `vintanium_identity.dart`.
 
-Release publication runs on pushes to `main`. Analysis, tests and unsigned builds are available through the manual verification workflow. The release guide in [VG-002-release.md](./VG-002-release.md) covers version codes, signing and the one-time universal transition.
+Application changes on `main` start automatic version preparation, full verification, signed APK builds and prerelease publication. Test and CI-only changes run the unsigned verification suite without publishing. Release preparation commits only the version field to `main`; verification and publication then check out that exact SHA. See [VG-009-auto-versioning.md](./VG-009-auto-versioning.md) for the full process and [VG-002-release.md](./VG-002-release.md) for APK signing, version codes and the one-time universal transition.
 
 The source icon is `assets/graphics/vintanium-source.webp`. To regenerate the raster and vector assets, install Pillow and run `python3 tool/generate_vintanium_icons.py`. Android launcher generation is configured in `pubspec.yaml`.

@@ -26,13 +26,13 @@ The phone list uses a compact command bar and simple group headings. Search open
 
 ## Versions
 
-In `1.7.6-0.1.1`, `1.7.6` is the Obtainium base version and `0.1.1` is the Vintanium version. The build number in `pubspec.yaml` increases separately to allow Android updates.
+In `1.7.6-0.1.1`, `1.7.6` is the Obtainium base version and `0.1.1` is the Vintanium version. GitHub Actions automatically advances the Vintanium prerelease and Android build numbers for application changes. Maintainers set the Obtainium base and Vintanium major/minor versions explicitly.
 
 ## Checks and builds
 
 To check for app updates manually, pull down on the app list or use the refresh button when enabled in settings.
 
-The [release workflow](https://github.com/dodoko-yuria/Vintanium/actions/workflows/release.yml) runs on pushes to `main` and publishes prereleases when the version is new. The [verification workflow](https://github.com/dodoko-yuria/Vintanium/actions/workflows/verify.yml) runs on demand from Actions and performs analysis, tests and an unsigned release build.
+The [release workflow](https://github.com/dodoko-yuria/Vintanium/actions/workflows/release.yml) prepares a version, verifies the same commit, and publishes signed prereleases from `main`. A failed release reuses its prepared version. Documentation-only changes do not publish an APK. The [verification workflow](https://github.com/dodoko-yuria/Vintanium/actions/workflows/verify.yml) runs on demand and for test or CI changes, without signing secrets or publication. See the [automatic versioning guide](./docs/VG-009-auto-versioning.md) for maintainer instructions.
 
 To build from source with the Flutter version used in the workflows and the Android SDK installed, run
 

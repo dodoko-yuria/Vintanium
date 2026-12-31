@@ -104,38 +104,35 @@ def plan_release(tag, pages, refs, legacy_loader=load_legacy_codes):
     if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
         raise ValueError("Unexpected GitHub releases response")
     releases = [release for page in pages for release in page]
+    if any(not isinstance(item, dict) for item in releases):
+        raise ValueError("Unexpected GitHub release entry")
     matching = [r for r in releases if r.get("tag_name") == tag]
-    tag_exists = any(line.split()[-1:] in (
-        [f"refs/tags/{tag}"], [f"refs/tags/{tag}^{{}}"]
-    ) for line in refs.splitlines())
+    from vintanium_auto_version import (
+        published_releases,
+        release_drafts,
+        tag_exists as has_tag,
+        tag_version,
+    )
+
+    exists = has_tag(tag, refs)
     if matching:
         if (len(matching) == 1 and matching[0].get("draft") is False
-                and matching[0].get("published_at") and tag_exists):
+                and matching[0].get("published_at") and exists):
+            published = published_releases(pages, refs, legacy_loader)
+            if not published or published[-1].tag != tag:
+                raise ValueError("Release version is behind the latest published release")
             return True, {}
         raise ValueError("Release tag conflicts with a draft or an incomplete release")
-    if tag_exists:
+    if exists or tag in release_drafts(pages):
         raise ValueError("Tag exists without a published release")
-
-    published = [
-        r for r in releases
-        if r.get("draft") is False and r.get("published_at")
-        and TAG.fullmatch(r.get("tag_name") or "")
-    ]
+    published = published_releases(pages, refs, legacy_loader)
     if not published:
         return False, {}
-    previous = max(published, key=lambda r: r["published_at"])
-    previous_tag = previous["tag_name"]
-    version = previous_tag[1:]
-    names = {asset.get("name") for asset in previous.get("assets", [])}
-    codes = parse_codes(previous.get("body"))
-    if codes is None:
-        if f"Vintanium-{version}-universal.apk" not in names:
-            raise ValueError("Previous release has no recognized universal APK")
-        codes = legacy_loader(previous_tag)
-    for abi in codes:
-        if f"Vintanium-{version}-{abi}.apk" not in names:
-            raise ValueError(f"Previous release is missing the {abi} APK")
-    return False, codes
+    latest = published[-1]
+    target_key = tag_version(tag)
+    if target_key is None or target_key <= latest.key:
+        raise ValueError("Release version is not newer than the latest published release")
+    return False, latest.codes
 
 
 def stage_split(source, destination, version):
@@ -218,6 +215,12 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     version = commands.add_parser("version")
     version.add_argument("output", type=Path)
+    prepare = commands.add_parser("prepare")
+    prepare.add_argument("mode", choices=("auto", "force-new"))
+    prepare.add_argument("output", type=Path)
+    check_commit = commands.add_parser("check-commit")
+    check_commit.add_argument("expected_sha")
+    check_commit.add_argument("expected_version")
     plan = commands.add_parser("plan")
     plan.add_argument("tag")
     plan.add_argument("releases", type=Path)
@@ -249,6 +252,23 @@ def main():
                 "version": name, "tag": tag, "version_code": base,
                 "transition": str(name == TRANSITION_VERSION).lower(),
             })
+        elif args.command == "prepare":
+            from vintanium_auto_version import prepare_main
+            prepare_main(args.mode, args.output)
+        elif args.command == "check-commit":
+            from vintanium_auto_version import require_same_commit
+            actual_sha = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], text=True
+            ).strip()
+            require_same_commit(actual_sha, args.expected_sha)
+            version, _, _ = parse_version(
+                Path("pubspec.yaml").read_text(encoding="utf-8")
+            )
+            if version != args.expected_version:
+                raise ValueError(
+                    f"Release version mismatch: checked out {version}, "
+                    f"expected {args.expected_version}"
+                )
         elif args.command == "plan":
             skip, previous = plan_release(
                 args.tag, json.loads(args.releases.read_text(encoding="utf-8")),

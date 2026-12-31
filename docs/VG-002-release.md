@@ -1,8 +1,8 @@
 # Vintanium releases
 
-The [release workflow](../.github/workflows/release.yml) runs only on pushes to `main`. It reads `pubspec.yaml` before installing the Android toolchain. A published version is skipped. A draft, an orphan tag or a failed API request stops the release. Runs are serialized without cancelling an active publication.
+The [release workflow](../.github/workflows/release.yml) runs for application/build changes on `main` or by manual dispatch on `main`. It prepares or reuses the next version, verifies the exact version commit, then signs and publishes its APKs. Published versions are skipped when there are no new application changes. Drafts, orphan tags, API errors and failed checks stop publication. Runs are serialized without cancelling an active publication.
 
-The [verification workflow](../.github/workflows/verify.yml) is started manually from Actions. It runs analysis, tests and unsigned release builds without access to signing secrets or publication.
+The [verification workflow](../.github/workflows/verify.yml) runs for test and CI changes or manually. It runs the full analysis, tests and unsigned release build without access to signing secrets or publication.
 
 ## Versions and APKs
 

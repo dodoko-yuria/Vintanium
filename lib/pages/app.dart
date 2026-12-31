@@ -534,8 +534,13 @@ class _AppPageState extends State<AppPage> {
   }
 
   String _primaryActionLabel(AppInMemory? app) {
+    final installedVersion = app?.app.installedVersion;
+    if (installedVersion != null &&
+        installedVersion == app?.app.latestVersion) {
+      return tr('updatedStatus');
+    }
     final trackOnly = app?.app.settings.getBool('trackOnly') == true;
-    if (app?.app.installedVersion == null) {
+    if (installedVersion == null) {
       return trackOnly ? tr('markInstalled') : tr('install');
     }
     return trackOnly ? tr('markUpdated') : tr('update');

@@ -5,10 +5,10 @@ import 'dart:io';
 import 'package:easy_localization/src/localization.dart';
 // ignore: implementation_imports
 import 'package:easy_localization/src/translations.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:obtainium/models/app.dart';
 import 'package:obtainium/pages/app.dart';
 import 'package:obtainium/providers/apps_provider.dart';
 import 'package:obtainium/providers/notifications_provider.dart';
@@ -25,9 +25,6 @@ class _FakeAppsProvider extends ChangeNotifier implements AppsProvider {
 
     @override
     Map<String, AppInMemory> apps;
-
-    @override
-    bool areDownloadsRunning() => false;
 
     @override
     dynamic noSuchMethod(Invocation invocation) =>
@@ -211,8 +208,13 @@ void main() {
 
         final label = find.text('Обновлено');
         expectPrimaryAction(tester, 'Обновлено', enabled: false);
+        final paragraph = tester.renderObject<RenderParagraph>(label);
+        final textPainter = TextPainter(
+            text: paragraph.text,
+            textDirection: Directionality.of(tester.element(label)),
+        )..layout(maxWidth: paragraph.constraints.maxWidth);
         expect(
-            tester.renderObject<RenderParagraph>(label).computeLineMetrics(),
+            textPainter.computeLineMetrics(),
             hasLength(1),
         );
     });

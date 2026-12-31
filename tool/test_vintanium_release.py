@@ -288,6 +288,24 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(second["version"], "1.7.6-0.1.14+2379")
         self.assertFalse(second["bump"])
 
+    def test_workflow_output_uses_release_name_without_build_suffix(self):
+        previous = self.published("1.7.6-0.1.13", release.expected_codes(3378))
+        plan = auto_version.plan_version(
+            "version: 1.7.6-0.1.13+2378\n",
+            self.pages(previous),
+            self.refs(previous["tag_name"]),
+            ["lib/main.dart"],
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+            auto_version._write_plan(output, plan, "a" * 40)
+            values = dict(
+                line.split("=", 1)
+                for line in output.read_text(encoding="utf-8").splitlines()
+            )
+        self.assertEqual(values["version"], "1.7.6-0.1.14")
+        self.assertEqual(values["tag"], "v1.7.6-0.1.14")
+
     def test_serial_runs_do_not_duplicate_or_skip_versions(self):
         first_release = self.published("1.7.6-0.1.13", release.expected_codes(3378))
         first = auto_version.plan_version(

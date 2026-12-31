@@ -39,6 +39,10 @@ class VersionInfo:
     def version_code(self):
         return self.build + 1000
 
+    @property
+    def full_version(self):
+        return f"{self.name}+{self.build}"
+
 
 @dataclass(frozen=True)
 class ReleaseInfo:
@@ -270,7 +274,7 @@ def plan_version(
         if mode == "auto" and not has_changes:
             return {
                 "skip": True,
-                "version": current.name,
+                "version": current.full_version,
                 "tag": current.tag,
                 "version_code": current.version_code,
                 "transition": current.name == release.TRANSITION_VERSION,
@@ -283,7 +287,7 @@ def plan_version(
         return {
             "skip": False,
             "bump": True,
-            "version": new.name,
+            "version": new.full_version,
             "tag": new.tag,
             "version_code": new.version_code,
             "transition": new.name == release.TRANSITION_VERSION,
@@ -294,7 +298,7 @@ def plan_version(
         if mode == "auto" and not has_changes:
             return {
                 "skip": True,
-                "version": current.name,
+                "version": current.full_version,
                 "tag": current.tag,
                 "version_code": current.version_code,
                 "transition": current.name == release.TRANSITION_VERSION,
@@ -304,7 +308,7 @@ def plan_version(
         return {
             "skip": False,
             "bump": False,
-            "version": current.name,
+            "version": current.full_version,
             "tag": current.tag,
             "version_code": current.version_code,
             "transition": current.name == release.TRANSITION_VERSION,
@@ -328,7 +332,7 @@ def plan_version(
             return {
                 "skip": False,
                 "bump": True,
-                "version": normalized.name,
+                "version": normalized.full_version,
                 "tag": normalized.tag,
                 "version_code": normalized.version_code,
                 "transition": normalized.name == release.TRANSITION_VERSION,
@@ -349,7 +353,7 @@ def plan_version(
     return {
         "skip": False,
         "bump": False,
-        "version": current.name,
+        "version": current.full_version,
         "tag": current.tag,
         "version_code": current.version_code,
         "transition": current.name == release.TRANSITION_VERSION,
@@ -423,7 +427,7 @@ def _checkout_main():
 def _write_plan(output_path, plan, commit_sha):
     release.write_output(output_path, {
         "skip": str(plan["skip"]).lower(),
-        "version": plan["version"],
+        "version": plan["version"].split("+", 1)[0],
         "tag": plan["tag"],
         "version_code": plan["version_code"],
         "transition": str(plan["transition"]).lower(),

@@ -2,6 +2,10 @@
 
 Policies and procedures on contributing to Obtanium.
 
+## Vintanium maintainer workflow
+
+Work directly on `main` and push completed changes to `origin/main`. Never force-push. Use a separate branch or pull request only at the owner's explicit request.
+
 ## AI Policy
 
 AI use is acceptable, only if you are able to audit the code. This means that you must understand the code that is generated. Please ensure that any AI generated code is also sufficiently tested.

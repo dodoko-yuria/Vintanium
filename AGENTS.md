@@ -87,7 +87,7 @@ flutter test                               # unit/widget tests under test/
 - Non-trivial changes need a body covering: what the problem was, what the change does, and
   how it was verified. Recent commits are the best reference for tone and length.
 - One logical change per commit. Do not add generated-by/co-author/tool footers.
-- Do not push, open PRs, or comment on issues unless the user asks.
+- For Vintanium, work directly on `main` and push all completed changes to `origin/main` without asking again. Never force-push. Use a separate branch, open a PR, or comment on issues only when the user explicitly requests it.
 
 ## Docs
 
